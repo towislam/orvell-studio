@@ -1,23 +1,14 @@
-import { createFileRoute } from "@tanstack/react-router";
-
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
-export const Route = createFileRoute("/")({
-  component: Index,
-});
-
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
-  return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
-  );
-}
+import { createFileRoute, Link } from '@tanstack/react-router';
+import { ArrowUpRight, ArrowDown, Check } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { FinalCTA } from '@/components/studio-layout';
+import { photos, services, pageHead } from '@/lib/studio-content';
+export const Route=createFileRoute('/')({head:()=>pageHead('Wedding Photography Post-production','Thoughtful culling, editing and retouching for UK wedding photographers. Your creative vision, beautifully finished.',photos.hero),component:Home});
+function Home(){return <main>
+ <section className="hero"><img className="hero-image" src={photos.hero} alt="Bride and groom walking together in an English country garden" fetchPriority="high"/><div className="hero-content"><p className="eyebrow">Everstill Studio · Wedding photography post-production</p><h1>Beautifully finished<br/>galleries. <em>More time</em><br/>for what matters.</h1><p className="hero-description">Everstill Studio is your wedding photography post-production partner. We help photographers transform their raw collections into beautifully curated, consistently edited galleries—without the editing backlog.</p><div className="hero-actions"><Button asChild variant="photo" className="studio-button"><Link to="/contact">Let’s Work Together <ArrowUpRight/></Link></Button><Button asChild variant="photoLink" className="studio-button"><Link to="/services">Explore Our Services <ArrowUpRight/></Link></Button></div></div><div className="hero-bottom"><a href="#introduction" className="flex items-center gap-3">A considered approach <ArrowDown size={13}/></a><span>Your vision. Beautifully preserved.</span></div></section>
+ <section className="section intro" id="introduction"><div><p className="eyebrow text-olive">Behind every beautiful gallery</p><p className="section-copy mt-5 max-w-64">A dedicated finishing partner.<br/>An extension of your creative process.</p></div><div><h2 className="intro-heading">Your creative vision.<br/><em>Our finishing touch.</em></h2><p className="section-copy intro-copy">You’ve captured the feeling of the day. We’re here to help you carry it through the final edit. Every photographer has a distinctive way of seeing; we take the time to understand yours, preserving your style rather than replacing it.</p><Link to="/about" className="text-link">Meet Everstill Studio <ArrowUpRight size={15}/></Link></div></section>
+ <section className="section pt-0"><div className="section-top"><div><p className="eyebrow text-olive mb-4">Considered from first frame to final gallery</p><h2 className="section-heading">The details make the difference.</h2></div><Link to="/services" className="text-link shrink-0">Our Services <ArrowUpRight size={15}/></Link></div><div className="services-grid">{services.map((service,i)=><article className="service-item" key={service.title}><span className="service-number">0{i+1}</span><h3>{service.title}</h3><p>{service.description}</p><Link to="/services" aria-label={`Explore ${service.title}`} className="text-link"><ArrowUpRight size={17}/></Link></article>)}</div></section>
+ <section className="section pt-0"><div className="photo-strip"><img loading="lazy" src={photos.couple} alt="Couple laughing together in a garden"/><img loading="lazy" src={photos.details} alt="Ivory flowers and wedding details"/><img loading="lazy" src={photos.reception} alt="Candlelit reception table"/></div><div className="flex justify-between items-center gap-4 mt-5"><p className="eyebrow text-muted-foreground">The moments. The feeling. The whole story.</p><Link to="/portfolio" className="text-link mt-0">Explore the Gallery <ArrowUpRight size={15}/></Link></div></section>
+ <section className="section philosophy"><img loading="lazy" src={photos.bride} alt="Bridal portrait with soft light and garden roses"/><div><p className="eyebrow text-olive">Why Everstill</p><h2 className="section-heading">Your style.<br/>Never a standard look.</h2><p className="section-copy">A beautiful edit should feel like your work on its best day. We combine a careful eye with a considered process, giving each gallery the attention it deserves—and giving you more time behind the camera.</p><ul className="benefits">{['Style-conscious editing','Human-led quality control','Consistent gallery finishing','Reliable communication','White-label delivery','More time for your business'].map(b=><li key={b}><Check/>{b}</li>)}</ul></div></section>
+ <section className="section"><div className="section-top"><div><p className="eyebrow text-olive mb-4">A simple, collaborative process</p><h2 className="section-heading">From your camera.<br/><em>To their keepsakes.</em></h2></div><p className="section-copy max-w-72">Clear communication. A shared understanding.<br/>A finishing process shaped around you.</p></div><div className="process-grid">{[{title:'Share Your Gallery',copy:'Tell us about the collection and share your photographs through an agreed transfer method.'},{title:'Define Your Style',copy:'Share your references, finished work and the details that make your editing style yours.'},{title:'We Cull & Edit',copy:'We thoughtfully select and finish your images, with human-led quality control.'},{title:'Receive Your Finished Gallery',copy:'Your collection returns ready for your review and the next step in your delivery process.'}].map((step,i)=><div className="process-item" key={step.title}><span className="service-number">0{i+1}</span><h3>{step.title}</h3><p>{step.copy}</p></div>)}</div></section><FinalCTA/>
+ </main>;}
