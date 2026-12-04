@@ -31,6 +31,6 @@ use the editor.
 
 ## Project structure
 - Keep shared studio navigation and footer around the root Outlet; every public page has a separate leaf route and page-specific metadata for reliable navigation and sharing.
-- Keep replaceable photography pointers and editorial copy in src/lib/studio-content.ts; store media through Lovable Assets so authorised photography can replace the illustrative collection centrally.
+- Keep replaceable photography pointers and editorial copy in src/lib/studio-content.ts and stock provenance in src/assets/photography-sources.md; store media through Lovable Assets so authorised photography can replace the illustrative collection centrally with traceable licensing.
 - Contact enquiries use a validated public server function with server-only insert access; no visitor can read or change submissions, and no email delivery is promised until configured.
 - Keep studio visual roles in src/styles.css and interactive controls in the shared Button component so the editorial design stays consistent.
