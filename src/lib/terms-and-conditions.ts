@@ -1,0 +1,167 @@
+// The owner's approved Terms & Conditions, word for word. A string is a paragraph (**bold** marks emphasis,
+// a line break stays a line break), an array is a bulleted list. The package table is built from the pricing catalogue.
+import type { PolicySection, PolicyTable } from './policy-blocks';
+import { packages } from './pricing-catalog';
+
+export const termsUpdated = "13 December 2026";
+
+const packageTable: PolicyTable = {
+  head: ['Package', 'Edited photographs', 'Price'],
+  rows: packages.map(item => [item.name.charAt(0) + item.name.slice(1).toLowerCase(), item.photographs.toLocaleString('en-GB'), `£${item.pricePence / 100}`]),
+};
+
+export const termsSections: readonly PolicySection[] = [
+  { title: "Introduction", blocks: [
+    "These Terms & Conditions govern the use of the ORVELL Studio website and the purchase of photography post-production services.",
+    "ORVELL Studio provides professional wedding photography post-production services to professional photographers, photography studios and individuals, including couples.",
+    "ORVELL Studio operates as a sole-trader business.",
+    "By placing an order through our website, you agree to these Terms & Conditions.",
+    "**Trading name:** ORVELL Studio\n**Email:** hello@orvellstudio.com\n**Website:** https://orvellstudio.com",
+  ] },
+  { title: "Our Services", blocks: [
+    "ORVELL Studio provides professional wedding photography post-production services, including:",
+    ["Wedding photograph culling and selection.", "Professional photo editing and colour correction.", "Personalised editing style matching.", "Consistent gallery-wide colour grading.", "Professional quality control.", "Final edited gallery delivery."],
+    "Our focus is on delivering carefully edited, consistent wedding galleries that reflect each customer's preferred photographic style.",
+    "We do not provide wedding photography, videography, physical prints or albums unless expressly agreed in writing.",
+  ] },
+  { title: "Packages and Pricing", blocks: [
+    "We offer five fixed packages:",
+    packageTable,
+    "All prices are displayed in GBP (£).",
+    "The selected package determines the agreed photograph quantity and service scope.",
+    "Requests for quantities or services outside the listed packages must be discussed with our customer service team before an order is placed.",
+    "We reserve the right to change prices for future orders. Price changes will not affect orders already confirmed and paid for.",
+    "Any applicable taxes will be displayed or explained before the customer completes their purchase.",
+  ] },
+  { title: "Orders and Payment", blocks: [
+    "All packages must be paid in full before editing work begins.",
+    "Payments are processed securely through Stripe.",
+    "An order is considered confirmed once successful payment has been received and the order has been accepted by ORVELL Studio.",
+    "Customers must provide accurate contact information and ensure that the files supplied correspond to the selected package.",
+    "ORVELL Studio reserves the right to contact customers where additional information is required before work can begin.",
+  ] },
+  { title: "File Submission", blocks: [
+    "Customers must provide their original wedding photographs through the designated ORVELL Studio MASV upload portal or another approved file-transfer method.",
+    "Customers are responsible for:",
+    ["Uploading the correct photographs.", "Ensuring that files are complete and accessible.", "Providing the correct wedding date and project information.", "Providing clear editing instructions and style preferences.", "Confirming that they have the necessary rights and permissions to supply the photographs."],
+    "We are not responsible for delays caused by incomplete uploads, corrupted files, missing information or incorrect instructions.",
+    "Customers should retain their own backup copies of all original photographs before uploading them.",
+  ] },
+  { title: "Editing Instructions and Style Matching", blocks: [
+    "Customers may provide editing preferences, reference galleries and special instructions when submitting their projects.",
+    "We will make reasonable efforts to follow the agreed editing brief.",
+    "Available editing styles may include:",
+    ["Bright & Natural.", "Soft Film.", "Dark Cinematic.", "Clean Documentary.", "Flash / Reception.", "Detail / Product."],
+    "Editing style preferences are interpreted using professional judgement and available reference material.",
+    "Exact duplication of another photographer's editing style, proprietary presets or reference gallery is not guaranteed.",
+    "Significant changes to the original editing brief after work has started may require additional charges or an agreed revised delivery date.",
+  ] },
+  { title: "Turnaround Time", blocks: [
+    "Our target turnaround time is generally **2–3 working days** after all of the following have been received:",
+    ["Full payment.", "Complete and accessible original files.", "All required project information.", "Clear editing instructions."],
+    "The stated turnaround is a target and not an unconditional guarantee.",
+    "Larger galleries, technical issues, incomplete submissions, additional instructions or exceptional workloads may affect delivery times.",
+    "Where a material delay occurs, we will communicate this to the customer as reasonably possible.",
+  ] },
+  { title: "Quality Control and Corrections", blocks: [
+    "Every completed gallery is subject to quality control before delivery.",
+    "If a customer identifies an issue that does not follow the agreed editing instructions, they should contact us with their order reference and relevant example images.",
+    "Where an issue results from an identifiable editing error or our failure to follow the agreed instructions, we will investigate and, where appropriate, provide reasonable corrections without additional charge.",
+    "Changes arising from new creative preferences or revised instructions after editing has been completed may be treated as additional work.",
+    "Nothing in this section limits any statutory rights available to consumer customers.",
+  ] },
+  { title: "Final Delivery", blocks: [
+    "Completed galleries are normally delivered through MASV using a secure download link.",
+    "Customers are responsible for downloading and safely storing their completed files before the download link expires.",
+    "We recommend downloading the complete gallery promptly and maintaining independent backups.",
+    "ORVELL Studio is not responsible for files lost after successful delivery where the loss results from the customer's failure to download or retain copies.",
+    "Where a download link expires before the customer has had a reasonable opportunity to retrieve the files, customers should contact us for assistance.",
+  ] },
+  { title: "Intellectual Property and Image Rights", blocks: [
+    "Customers retain ownership of photographs and intellectual property that they owned or were authorised to use before submitting them.",
+    "Customers confirm that they have the necessary rights, permissions and authority to provide photographs to ORVELL Studio for post-production.",
+    "ORVELL Studio does not claim ownership of customer photographs.",
+    "Customers remain responsible for obtaining any necessary permissions from photographers, copyright owners, couples, subjects or other relevant rights holders.",
+    "Customers receive the edited files for their intended photography or personal use, subject to any rights belonging to the original copyright owner.",
+    "ORVELL Studio retains ownership of its own business materials, internal workflows, proprietary processes, tools and methods.",
+    "We will not use customer photographs in our portfolio, marketing materials or promotional content without appropriate permission.",
+  ] },
+  { title: "Customer Responsibilities", blocks: [
+    "Customers must:",
+    ["Provide accurate contact and project information.", "Submit files they own or are authorised to use.", "Provide clear editing instructions.", "Maintain their own copies of original photographs.", "Review the delivered work within a reasonable period.", "Treat ORVELL Studio staff and representatives respectfully.", "Avoid submitting unlawful, malicious or unauthorised material."],
+    "We reserve the right to refuse work that is unlawful or outside the reasonable scope of our services.",
+  ] },
+  { title: "Cancellation and Refunds", blocks: [
+    "Our Refund & Cancellation Policy forms part of these Terms & Conditions.",
+    "It explains the arrangements for:",
+    ["Cancellations before editing begins.", "Cancellations after editing starts.", "Refund calculations for work already performed.", "Issues identified after delivery.", "Duplicate payments.", "Circumstances where ORVELL Studio cannot complete an order."],
+    "Customers should read the Refund & Cancellation Policy before purchasing.",
+    "**Consumer customers**",
+    "Where an order is a distance contract with an individual acting as a consumer, applicable statutory cancellation rights, including the relevant 14-day cancellation period, will apply.",
+    "Where a consumer requests that editing begins during the cancellation period, ORVELL Studio will obtain the required express request and acknowledgement before beginning work.",
+    "If the consumer cancels after work has started, any amount payable for services already supplied will be determined in accordance with applicable law.",
+    "Where the service is fully performed during the cancellation period, the consumer's cancellation right may be lost only where the applicable legal conditions have been satisfied.",
+    "**Business customers**",
+    "Business customers are subject to the agreed B2B cancellation and refund provisions, together with any applicable statutory protections.",
+    "Nothing in these Terms & Conditions removes mandatory statutory rights or remedies.",
+  ] },
+  { title: "Consumer and Business Customers", blocks: [
+    "These Terms & Conditions apply to both individual consumers and business customers.",
+    "A consumer is an individual purchasing services wholly or mainly outside their trade, business, craft or profession.",
+    "A business customer is a professional photographer, photography studio or other business purchasing services for business purposes.",
+    "Where a provision applies differently to consumers and business customers, the relevant customer-specific provisions will apply.",
+    "Consumer statutory protections will not be excluded or restricted by these Terms & Conditions.",
+  ] },
+  { title: "Liability", blocks: [
+    "ORVELL Studio will take reasonable care when handling customer files and providing its editing services.",
+    "Nothing in these Terms & Conditions excludes or limits liability where doing so would be unlawful.",
+    "This includes liability for death or personal injury caused by negligence, fraud or fraudulent misrepresentation.",
+    "For consumer customers, nothing in these Terms & Conditions excludes or restricts statutory rights, including the right to receive services with reasonable care and skill.",
+    "For business customers, liability will be subject to applicable law and any reasonable limitations expressly agreed between the parties.",
+    "ORVELL Studio will not be responsible for losses arising from circumstances outside its reasonable control, provided that this does not exclude liability that cannot legally be excluded.",
+  ] },
+  { title: "Data Protection and Privacy", blocks: [
+    "ORVELL Studio processes personal information in accordance with its Privacy Policy and applicable data protection legislation.",
+    "Information may include:",
+    ["Customer names and contact details.", "Payment and order information.", "Wedding photographs and project files.", "Editing instructions and style preferences.", "Communications relating to customer orders."],
+    "We use third-party service providers to support our operations, including payment processing, secure file transfers, website hosting and order administration.",
+    "Customer information and photographs will be handled for legitimate business purposes connected with providing and administering our services.",
+    "We will not use customer photographs for marketing or promotional purposes without appropriate permission.",
+    "Customers should consult our Privacy Policy for further information about data processing, retention, security and individual rights.",
+  ] },
+  { title: "Third-Party Services", blocks: [
+    "We use third-party service providers to support our operations, including:",
+    ["**Stripe:** Payment processing.", "**MASV:** Secure file transfers and gallery delivery.", "**Website and cloud infrastructure providers:** Website hosting and order administration."],
+    "The availability of third-party services may be affected by circumstances outside our control.",
+    "We will take reasonable steps to manage disruptions that affect customer orders.",
+  ] },
+  { title: "Service Availability", blocks: [
+    "We aim to maintain reliable access to our website and services.",
+    "However, we cannot guarantee uninterrupted availability.",
+    "Maintenance, technical problems, internet disruptions and third-party service interruptions may occasionally affect access.",
+    "Where such issues materially affect an existing order, we will take reasonable steps to communicate with the customer and resolve the situation.",
+  ] },
+  { title: "Circumstances Outside Our Control", blocks: [
+    "We will not be responsible for delays or failures caused by circumstances beyond our reasonable control.",
+    "These may include major technical failures, internet or cloud service outages, natural disasters, serious illness, government restrictions or other exceptional events.",
+    "Where such circumstances affect an existing order, we will communicate with the customer and take reasonable steps to minimise disruption.",
+    "This section does not remove any statutory rights or obligations that cannot legally be excluded.",
+  ] },
+  { title: "Changes to These Terms", blocks: [
+    "We may update these Terms & Conditions from time to time.",
+    "The latest version will be published on our website with its updated revision date.",
+    "Changes will not retrospectively alter the agreed terms of an existing order unless required by law or expressly agreed with the customer.",
+  ] },
+  { title: "Governing Law and Jurisdiction", blocks: [
+    "These Terms & Conditions are governed by the laws of England and Wales, subject to any mandatory consumer protection laws that apply.",
+    "For business customers, the courts of England and Wales will generally have jurisdiction over disputes arising from these Terms & Conditions.",
+    "Consumer customers may have additional rights to bring proceedings in the courts of their country of residence where applicable.",
+  ] },
+  { title: "Contact Information", blocks: [
+    "For questions about these Terms & Conditions, orders or our services, please contact:",
+    "**ORVELL Studio**",
+    "Email: hello@orvellstudio.com",
+    "Website: https://orvellstudio.com",
+    "We aim to respond to customer enquiries within 2 business days.",
+  ] },
+];

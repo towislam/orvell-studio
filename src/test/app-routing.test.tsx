@@ -20,4 +20,10 @@ describe("App routing", () => {
 
     expect(router.matchRoutes("/refund-policy").at(-1)?.routeId).toBe("/refund-policy");
   });
+
+  it("serves the Terms & Conditions at /terms-and-conditions", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+
+    expect(router.matchRoutes("/terms-and-conditions").at(-1)?.routeId).toBe("/terms-and-conditions");
+  });
 });

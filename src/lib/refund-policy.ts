@@ -1,10 +1,8 @@
 // The owner's approved Refund & Cancellation Policy, word for word. A string is a paragraph, an array is a bulleted list.
-export const refundPolicyUpdated = '13 December 2026';
-export const refundPolicyEmail = 'hello@orvellstudio.com';
-export const refundPolicySite = 'https://orvellstudio.com';
+import { policyEmail as refundPolicyEmail, policySite as refundPolicySite, type PolicySection } from './policy-blocks';
 
-export type PolicyBlock = string | readonly string[];
-export const refundPolicySections: readonly { title: string; blocks: readonly PolicyBlock[] }[] = [
+export const refundPolicyUpdated = '13 December 2026';
+export const refundPolicySections: readonly PolicySection[] = [
   { title: 'About this policy', blocks: [
     'ORVELL Studio provides professional wedding photography post-production services to photographers and photography studios.',
     'This policy explains how cancellations, refund requests and service-related issues are handled.',
