@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { PageHeading } from '@/components/studio-layout';
 import { supabase } from '@/integrations/supabase/client';
+import { emailLinkOrigin } from '@/lib/site-url';
 
 // Sign-in only: accounts are created by the studio, so this page has no registration form.
 export const Route = createFileRoute('/auth')({
@@ -31,7 +32,7 @@ function Auth() {
     setError('');
     setNotice('');
     if (mode === 'forgot') {
-      await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` });
+      await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${emailLinkOrigin(window.location.origin)}/reset-password` });
       setNotice('If that address has an account, a link to set a new password has been sent.');
       setBusy(false);
       return;
