@@ -21,6 +21,12 @@ describe("App routing", () => {
     expect(router.matchRoutes("/refund-policy").at(-1)?.routeId).toBe("/refund-policy");
   });
 
+  it("serves the Privacy Policy at /privacy-policy", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+
+    expect(router.matchRoutes("/privacy-policy").at(-1)?.routeId).toBe("/privacy-policy");
+  });
+
   it("serves the Terms & Conditions at /terms-and-conditions", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
 

@@ -13,7 +13,7 @@ function RefundPolicy() {
   return (
     <main>
       <PageHeading eyebrow="Policies" title="Refund & Cancellation Policy" description={`Last updated: ${refundPolicyUpdated}`} />
-      <PolicyDocument sections={refundPolicySections} crossLink={{ phrase: 'Terms & Conditions', to: '/terms-and-conditions' }} />
+      <PolicyDocument sections={refundPolicySections} crossLinks={[{ phrase: 'Terms & Conditions', to: '/terms-and-conditions' }]} />
     </main>
   );
 }
