@@ -1,5 +1,6 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
+import { ArrowLeftRight, Camera, ChartNoAxesColumn, CreditCard, Images, LayoutDashboard, MessageSquare, Package, Settings, ShoppingBag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Toaster } from '@/components/ui/sonner';
 import { AdminError } from '@/components/admin-ui';
@@ -19,9 +20,16 @@ export const Route = createFileRoute('/_authenticated/admin')({
 });
 
 const sections = [
-  { to: '/admin', label: 'Overview', exact: true },
-  { to: '/admin/orders', label: 'Orders', exact: false },
-  { to: '/admin/photographers', label: 'Photographers', exact: false },
+  { to: '/admin', label: 'Overview', icon: LayoutDashboard, exact: true },
+  { to: '/admin/orders', label: 'Orders', icon: ShoppingBag, exact: false },
+  { to: '/admin/photographers', label: 'Photographers', icon: Camera, exact: false },
+  { to: '/admin/packages', label: 'Packages', icon: Package, exact: false },
+  { to: '/admin/payments', label: 'Payments', icon: CreditCard, exact: false },
+  { to: '/admin/projects', label: 'Photo Projects', icon: Images, exact: false },
+  { to: '/admin/transfers', label: 'File Transfers', icon: ArrowLeftRight, exact: false },
+  { to: '/admin/messages', label: 'Messages', icon: MessageSquare, exact: false },
+  { to: '/admin/analytics', label: 'Analytics', icon: ChartNoAxesColumn, exact: false },
+  { to: '/admin/settings', label: 'Settings', icon: Settings, exact: false },
 ] as const;
 
 function AdminLayout() {
@@ -42,7 +50,7 @@ function AdminLayout() {
         <Link to="/admin" className="wordmark admin-wordmark" aria-label="ORVELL Studio admin overview"><span className="wordmark-main">ORVELL</span><span className="wordmark-sub">A D M I N</span></Link>
         <nav aria-label="Admin navigation" className="admin-nav">
           {sections.map((item) => (
-            <Link key={item.to} to={item.to} activeOptions={{ exact: item.exact, includeSearch: false }} activeProps={{ 'aria-current': 'page' }}>{item.label}</Link>
+            <Link key={item.to} to={item.to} activeOptions={{ exact: item.exact, includeSearch: false }} activeProps={{ 'aria-current': 'page' }}><item.icon aria-hidden="true" />{item.label}</Link>
           ))}
         </nav>
         <div className="admin-side-foot">

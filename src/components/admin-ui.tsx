@@ -75,3 +75,17 @@ export function AdminNotFound() {
     </div>
   );
 }
+
+/** Lists what a section cannot do yet, so nothing unfinished is mistaken for working. */
+export function PendingList({ items }: { items: { title: string; detail: string }[] }) {
+  return (
+    <section className="admin-panel admin-pending" aria-label="Pending features">
+      <h2>Not available yet</h2>
+      <ul>
+        {items.map((item) => (
+          <li key={item.title}><span className="admin-badge" data-tone="wait">Pending</span><div><p className="admin-pending-title">{item.title}</p><p className="admin-muted">{item.detail}</p></div></li>
+        ))}
+      </ul>
+    </section>
+  );
+}

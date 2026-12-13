@@ -91,3 +91,66 @@ export function filterOrders<T extends FilterOrder>(orders: readonly T[], filter
     return haystack.some((text) => text?.toLowerCase().includes(needle));
   });
 }
+
+export function nextStatus(status: WorkflowStatus): WorkflowStatus | null {
+  return workflowStatuses[workflowStatuses.indexOf(status) + 1] ?? null;
+}
+
+type AnalyticsOrder = SummaryOrder & { package_name: string; created_at: string; upload_received_at: string | null; delivered_at: string | null };
+
+/** Orders and paid revenue per calendar month of the order date, oldest first. */
+export function monthlyTotals(orders: readonly AnalyticsOrder[]) {
+  const months = new Map<string, { month: string; orders: number; paidPence: number }>();
+  for (const order of orders) {
+    const month = order.created_at.slice(0, 7);
+    const entry = months.get(month) ?? { month, orders: 0, paidPence: 0 };
+    entry.orders += 1;
+    if (order.payment_status === 'paid') entry.paidPence += order.amount_pence;
+    months.set(month, entry);
+  }
+  return [...months.values()].sort((a, b) => a.month.localeCompare(b.month));
+}
+
+/** Orders and paid revenue per package name, most ordered first. */
+export function packageTotals(orders: readonly AnalyticsOrder[]) {
+  const totals = new Map<string, { name: string; orders: number; paidPence: number }>();
+  for (const order of orders) {
+    const entry = totals.get(order.package_name) ?? { name: order.package_name, orders: 0, paidPence: 0 };
+    entry.orders += 1;
+    if (order.payment_status === 'paid') entry.paidPence += order.amount_pence;
+    totals.set(order.package_name, entry);
+  }
+  return [...totals.values()].sort((a, b) => b.orders - a.orders || a.name.localeCompare(b.name));
+}
+
+export function paymentTotals(orders: readonly SummaryOrder[]) {
+  const totals = Object.fromEntries(paymentStatuses.map((status) => [status, { count: 0, pence: 0 }])) as Record<PaymentStatus, { count: number; pence: number }>;
+  for (const order of orders) {
+    totals[order.payment_status].count += 1;
+    totals[order.payment_status].pence += order.amount_pence;
+  }
+  return totals;
+}
+
+/** Mean days from files received to delivered, over orders that have both times; null when none do. */
+export function averageTurnaroundDays(orders: readonly AnalyticsOrder[]): number | null {
+  const spans = orders.flatMap((order) => (order.upload_received_at && order.delivered_at ? [(Date.parse(order.delivered_at) - Date.parse(order.upload_received_at)) / 86_400_000] : []));
+  return spans.length ? spans.reduce((sum, days) => sum + days, 0) / spans.length : null;
+}
+
+export type TransferState = 'upload_link_needed' | 'waiting_for_files' | 'files_received' | 'delivery_link_added' | 'delivered';
+export const transferLabels: Record<TransferState, string> = {
+  upload_link_needed: 'Upload link needed',
+  waiting_for_files: 'Waiting for files',
+  files_received: 'Files received',
+  delivery_link_added: 'Delivery link added',
+  delivered: 'Delivered',
+};
+
+/** Where an order stands for file transfer, from its stage and the two stored links. */
+export function transferState(order: { workflow_status: WorkflowStatus; masv_upload_link: string | null; delivery_link: string | null }): TransferState {
+  const stage = workflowStatuses.indexOf(order.workflow_status);
+  if (stage >= workflowStatuses.indexOf('delivered')) return 'delivered';
+  if (stage < workflowStatuses.indexOf('files_received')) return order.masv_upload_link ? 'waiting_for_files' : 'upload_link_needed';
+  return order.delivery_link ? 'delivery_link_added' : 'files_received';
+}

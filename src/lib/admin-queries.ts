@@ -2,6 +2,7 @@ import { queryOptions } from '@tanstack/react-query';
 import { notFound } from '@tanstack/react-router';
 import { supabase } from '@/integrations/supabase/client';
 import type { Tables } from '@/integrations/supabase/types';
+import { listEnquiries } from './admin-messages.functions';
 
 // Every read here runs as the signed-in user, so the database's own access rules decide what comes back.
 export type Photographer = Tables<'photographers'>;
@@ -53,6 +54,8 @@ export const photographersQuery = () =>
       return data;
     },
   });
+
+export const enquiriesQuery = () => queryOptions({ queryKey: ['admin', 'enquiries'], queryFn: () => listEnquiries() });
 
 /** Plain-language message for a failed save. */
 export function saveErrorMessage(error: unknown): string {
