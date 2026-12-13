@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
+import { useServerFn } from '@tanstack/react-start';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { ArrowUpRight } from 'lucide-react';
@@ -7,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { AdminError, AdminHeading, AdminNotFound, ConfirmDelete, formatDate, PaymentBadge, WorkflowBadge, WorkflowSteps } from '@/components/admin-ui';
 import { supabase } from '@/integrations/supabase/client';
 import type { TablesUpdate } from '@/integrations/supabase/types';
+import { resendOrderEmail } from '@/lib/admin-order-emails.functions';
 import { notesQuery, orderQuery, saveErrorMessage, type OrderRow } from '@/lib/admin-queries';
 import { formatPence, isPaymentStatus, isWorkflowStatus, normaliseLink, paymentLabels, paymentStatuses, statusTimestamps, workflowLabels, workflowStatuses } from '@/lib/order-workflow';
 
@@ -35,6 +37,7 @@ function OrderDetail() {
         <OrderForm key={order.updated_at} order={order} />
         <div className="admin-stack">
           <OrderSummary order={order} />
+          <OrderEmails order={order} />
           <InternalNotes orderId={order.id} />
         </div>
       </div>
@@ -120,6 +123,56 @@ function OrderSummary({ order }: { order: OrderRow }) {
         {order.masv_upload_link?.startsWith('https://') && <a href={order.masv_upload_link} target="_blank" rel="noopener noreferrer" className="text-link">Open MASV upload <ArrowUpRight size={14} /></a>}
         {order.delivery_link?.startsWith('https://') && <a href={order.delivery_link} target="_blank" rel="noopener noreferrer" className="text-link">Open final delivery <ArrowUpRight size={14} /></a>}
       </div>
+    </section>
+  );
+}
+
+const emailRows = [
+  { kind: 'confirmation', label: 'Customer confirmation', column: 'confirmation_email_sent_at' },
+  { kind: 'admin', label: 'Admin notification', column: 'admin_email_sent_at' },
+] as const;
+
+const resendMessages: Record<string, string> = {
+  sent: 'Email sent.',
+  already_sent: 'This email has already been sent, so it was not sent again.',
+  switched_off: 'New order notifications are switched off in Settings.',
+  suppressed: 'This address can no longer be emailed (it bounced, reported spam or unsubscribed).',
+  not_eligible: 'Order emails are only sent for paid Stripe orders.',
+  order_not_found: 'This order could not be found.',
+};
+
+function OrderEmails({ order }: { order: OrderRow }) {
+  const queryClient = useQueryClient();
+  const resend = useServerFn(resendOrderEmail);
+  const send = useMutation({
+    mutationFn: (kind: 'confirmation' | 'admin') => resend({ data: { orderId: order.id, kind } }),
+    onSuccess: async (result) => {
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'orders'], refetchType: 'all' });
+      const message = resendMessages[result.outcome];
+      if (result.outcome === 'sent') toast.success(message);
+      else if (message) toast.message(message);
+      else toast.error(result.reason === 'domain_not_verified' ? 'The sender domain is still being verified, so the email was not sent. The order is unaffected.' : 'The email could not be sent. The order is unaffected; please try again later.');
+    },
+    onError: () => toast.error('The email could not be sent. The order is unaffected; please try again later.'),
+  });
+  const eligible = order.payment_status === 'paid' && Boolean(order.stripe_payment_reference);
+
+  return (
+    <section className="admin-panel" aria-labelledby="emails-heading">
+      <h2 id="emails-heading">Emails</h2>
+      {!eligible ? <p className="admin-muted">Order emails are only sent for paid Stripe orders.</p> : (
+        <ul className="admin-connections">
+          {emailRows.map((row) => {
+            const sentAt = order[row.column];
+            return (
+              <li key={row.kind}>
+                <div><p className="admin-pending-title">{row.label}</p><p className="admin-muted">{sentAt ? `Sent ${formatDate(sentAt, true)}` : 'Not sent'}</p></div>
+                {sentAt ? <span className="admin-badge" data-tone="done">Sent</span> : <Button type="button" variant="outline" className="studio-button" disabled={send.isPending} onClick={() => send.mutate(row.kind)}>{send.isPending && send.variables === row.kind ? 'Sending…' : 'Send again'}</Button>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </section>
   );
 }

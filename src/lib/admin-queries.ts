@@ -77,3 +77,13 @@ export function saveErrorMessage(error: unknown): string {
   if (code === '42501') return 'Your account is not allowed to make this change.';
   return 'The change could not be saved. Please try again.';
 }
+
+export const adminSettingsQuery = () =>
+  queryOptions({
+    queryKey: ['admin', 'settings'],
+    queryFn: async (): Promise<Tables<'admin_settings'>> => {
+      const { data, error } = await supabase.from('admin_settings').select('*').single();
+      if (error) throw error;
+      return data;
+    },
+  });

@@ -14,6 +14,25 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_settings: {
+        Row: {
+          id: boolean
+          new_order_emails_enabled: boolean
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          new_order_emails_enabled?: boolean
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          new_order_emails_enabled?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
       contact_submissions: {
         Row: {
           business_name: string
@@ -86,7 +105,9 @@ export type Database = {
       }
       orders: {
         Row: {
+          admin_email_sent_at: string | null
           amount_pence: number
+          confirmation_email_sent_at: string | null
           created_at: string
           currency: string
           delivered_at: string | null
@@ -107,7 +128,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          admin_email_sent_at?: string | null
           amount_pence: number
+          confirmation_email_sent_at?: string | null
           created_at?: string
           currency?: string
           delivered_at?: string | null
@@ -127,7 +150,9 @@ export type Database = {
           workflow_status?: Database["public"]["Enums"]["workflow_status"]
         }
         Update: {
+          admin_email_sent_at?: string | null
           amount_pence?: number
+          confirmation_email_sent_at?: string | null
           created_at?: string
           currency?: string
           delivered_at?: string | null

@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
+import { sendOrderEmailsFor } from '@/lib/order-emails.server';
 import { processCheckoutSession, safeErrorText, type ProcessDeps, type WebhookDeps } from '@/lib/stripe-webhook';
 
 async function stripeGet(path: string, key: string, what: string): Promise<unknown | null> {
@@ -46,6 +47,9 @@ function createProcessDeps(): ProcessDeps {
       });
       if (error) throw new Error(`order could not be created: ${error.code}`);
       return typeof data === 'string' ? { id: data } : null;
+    },
+    async onOrderCreated(orderId) {
+      await sendOrderEmailsFor(orderId, ['confirmation', 'admin'], 'order_created');
     },
     async recordPaidException(exception) {
       const { error } = await supabaseAdmin.rpc('record_stripe_payment_exception', {

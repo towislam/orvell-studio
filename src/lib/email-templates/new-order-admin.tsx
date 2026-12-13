@@ -18,6 +18,7 @@ export interface NewOrderAdminProps {
 }
 
 const missing = 'Not provided at checkout'
+const awaiting = 'Awaiting customer upload'
 
 const NewOrderAdmin = (o: NewOrderAdminProps) => (
   <Html lang="en-GB" dir="ltr">
@@ -47,8 +48,8 @@ const NewOrderAdmin = (o: NewOrderAdminProps) => (
         <Rule />
         <Heading as="h2" style={h2}>Project information</Heading>
         <Summary rows={[
-          ['Wedding date', o.weddingDate || missing],
-          ['Style preferences', o.stylePreferences || missing],
+          ['Wedding date', o.weddingDate || awaiting],
+          ['Style preferences', o.stylePreferences || awaiting],
         ]} />
         {o.orderUrl ? (
           <Text style={{ ...p, margin: '30px 0 8px' }}><Button href={o.orderUrl} style={button}>Open order in admin</Button></Text>

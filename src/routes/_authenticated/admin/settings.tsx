@@ -1,7 +1,14 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { AdminHeading } from '@/components/admin-ui';
+import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { AdminError, AdminHeading } from '@/components/admin-ui';
+import { Switch } from '@/components/ui/switch';
+import { supabase } from '@/integrations/supabase/client';
+import { adminSettingsQuery, saveErrorMessage } from '@/lib/admin-queries';
 
 export const Route = createFileRoute('/_authenticated/admin/settings')({
+  loader: ({ context }) => context.queryClient.ensureQueryData(adminSettingsQuery()),
+  errorComponent: AdminError,
   head: () => ({ meta: [{ title: 'Settings | ORVELL Admin' }, { name: 'robots', content: 'noindex, nofollow' }] }),
   component: Settings,
 });
@@ -12,7 +19,7 @@ const connections: { name: string; state: 'Active' | 'Pending'; detail: string }
   { name: 'Stripe payment links on the website', state: 'Active', detail: 'Each package button opens its Stripe checkout page.' },
   { name: 'Stripe payment recording', state: 'Pending', detail: 'Payments do not create or update orders automatically.' },
   { name: 'MASV file transfers', state: 'Pending', detail: 'Upload and delivery links are pasted into orders by hand.' },
-  { name: 'Email notifications', state: 'Pending', detail: 'No emails are sent to you or to photographers from this workspace.' },
+  { name: 'Order emails', state: 'Pending', detail: 'Customer confirmations and new order notifications are built and a test send succeeded; waiting on a first real order.' },
   { name: 'Photographer sign-in', state: 'Pending', detail: 'Photographers cannot sign in to see their own orders yet.' },
 ];
 
@@ -28,6 +35,7 @@ function Settings() {
             <dl className="admin-facts"><div><dt>Email</dt><dd>{user.email ?? '—'}</dd></div><div><dt>Role</dt><dd>Administrator</dd></div></dl>
             <p className="admin-muted admin-gap">To change your password, sign out and choose “Forgot or need to set your password?” on the sign-in page.</p>
           </section>
+          <Notifications />
           <section className="admin-panel" aria-labelledby="access-heading">
             <h2 id="access-heading">Access</h2>
             <ul className="admin-list">
@@ -48,5 +56,32 @@ function Settings() {
         </section>
       </div>
     </>
+  );
+}
+
+function Notifications() {
+  const queryClient = useQueryClient();
+  const { data: settings } = useSuspenseQuery(adminSettingsQuery());
+  const save = useMutation({
+    mutationFn: async (enabled: boolean) => {
+      const { error } = await supabase.from('admin_settings').update({ new_order_emails_enabled: enabled, updated_at: new Date().toISOString() }).eq('id', true);
+      if (error) throw error;
+    },
+    onSuccess: async (_, enabled) => {
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'settings'], refetchType: 'all' });
+      toast.success(enabled ? 'New order notifications switched on.' : 'New order notifications switched off.');
+    },
+    onError: (error) => toast.error(saveErrorMessage(error)),
+  });
+  return (
+    <section className="admin-panel" aria-labelledby="notifications-heading">
+      <h2 id="notifications-heading">Notifications</h2>
+      <ul className="admin-connections">
+        <li>
+          <div><p className="admin-pending-title" id="new-order-emails-label">New order notification emails</p><p className="admin-muted">Emails hello@orvellstudio.com when a paid order is created. Customer confirmation emails are always sent and are not affected by this switch.</p></div>
+          <Switch aria-labelledby="new-order-emails-label" checked={settings.new_order_emails_enabled} disabled={save.isPending} onCheckedChange={(checked) => save.mutate(checked)} />
+        </li>
+      </ul>
+    </section>
   );
 }

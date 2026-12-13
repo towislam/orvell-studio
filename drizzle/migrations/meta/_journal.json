@@ -29,6 +29,13 @@
       "when": 1797181602660,
       "tag": "0003_stripe_payment_exceptions_and_atomic_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797202816974,
+      "tag": "0004_order_email_tracking_and_admin_settings",
+      "breakpoints": true
     }
   ]
 }

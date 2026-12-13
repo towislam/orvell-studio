@@ -97,6 +97,8 @@ export type ProcessDeps = {
   createOrder: (order: StripeOrderInput) => Promise<{ id: string } | null>;
   /** Makes a refused paid payment visible to administrators; one record per session. */
   recordPaidException: (exception: PaidException) => Promise<void>;
+  /** Runs once, after a new order has been saved (never for a duplicate). Its failure never affects the order or the answer to Stripe. */
+  onOrderCreated?: (orderId: string) => Promise<void>;
 };
 
 export type WebhookDeps = ProcessDeps & {
@@ -176,6 +178,13 @@ export async function processCheckoutSession(ref: SessionRef, deps: ProcessDeps)
       // The retry requested by the rethrown error is the remaining safety net.
     }
     throw error;
+  }
+  if (order && deps.onOrderCreated) {
+    try {
+      await deps.onOrderCreated(order.id);
+    } catch {
+      // The order is saved; whatever follows it (order emails) can be retried by an administrator.
+    }
   }
   return { outcome: order ? 'order_created' : 'duplicate' };
 }
