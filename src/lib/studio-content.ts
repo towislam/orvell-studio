@@ -20,5 +20,5 @@ export const gallery = [
  { src:photos.hero, category:'Candid Moments', alt:'A couple sharing a quiet moment in a country garden' },
 ];
 export function pageHead(title:string, description:string, image?:string) {
- return { meta:[{title:`${title} | Everstill Studio`},{name:'description',content:description},{property:'og:title',content:`${title} | Everstill Studio`},{property:'og:description',content:description},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary_large_image'},...(image ? [{property:'og:image',content:image},{name:'twitter:image',content:image}] : [])] };
+ return { meta:[{title:`${title} | ORVELL Studio`},{name:'description',content:description},{property:'og:title',content:`${title} | ORVELL Studio`},{property:'og:description',content:description},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary_large_image'},...(image ? [{property:'og:image',content:image},{name:'twitter:image',content:image}] : [])] };
 }
