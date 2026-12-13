@@ -39,3 +39,5 @@ use the editor.
 
 - Keep service names and descriptions in src/lib/service-catalog.ts, shared by page displays and enquiry options/validation, so every entry point offers the same services without loading media into validation.
 - Keep package data, integer-pence pricing and user-supplied Stripe Payment Links in src/lib/pricing-catalog.ts to keep all pricing displays consistent; package actions use external checkout links while custom quotations remain contact enquiries.
+
+- Order system data lives in photographers, orders and order_internal_notes with admin access decided by has_role() on user_roles; keep anything customers must not see (internal notes) in its own admin-only table because RLS cannot hide columns, and store file links only, never files.

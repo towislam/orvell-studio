@@ -51,15 +51,192 @@ export type Database = {
         }
         Relationships: []
       }
+      order_internal_notes: {
+        Row: {
+          author_id: string | null
+          created_at: string
+          id: string
+          note: string
+          order_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id?: string | null
+          created_at?: string
+          id?: string
+          note: string
+          order_id: string
+        }
+        Update: {
+          author_id?: string | null
+          created_at?: string
+          id?: string
+          note?: string
+          order_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_internal_notes_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      orders: {
+        Row: {
+          amount_pence: number
+          created_at: string
+          currency: string
+          delivered_at: string | null
+          delivery_link: string | null
+          editing_instructions: string
+          id: string
+          masv_upload_link: string | null
+          order_reference: string
+          package_name: string
+          payment_status: Database["public"]["Enums"]["payment_status"]
+          photograph_count: number
+          photographer_id: string
+          stripe_payment_reference: string | null
+          style_preferences: string
+          updated_at: string
+          upload_received_at: string | null
+          workflow_status: Database["public"]["Enums"]["workflow_status"]
+        }
+        ComputedFields: never
+        Insert: {
+          amount_pence: number
+          created_at?: string
+          currency?: string
+          delivered_at?: string | null
+          delivery_link?: string | null
+          editing_instructions?: string
+          id?: string
+          masv_upload_link?: string | null
+          order_reference?: string
+          package_name: string
+          payment_status?: Database["public"]["Enums"]["payment_status"]
+          photograph_count: number
+          photographer_id: string
+          stripe_payment_reference?: string | null
+          style_preferences?: string
+          updated_at?: string
+          upload_received_at?: string | null
+          workflow_status?: Database["public"]["Enums"]["workflow_status"]
+        }
+        Update: {
+          amount_pence?: number
+          created_at?: string
+          currency?: string
+          delivered_at?: string | null
+          delivery_link?: string | null
+          editing_instructions?: string
+          id?: string
+          masv_upload_link?: string | null
+          order_reference?: string
+          package_name?: string
+          payment_status?: Database["public"]["Enums"]["payment_status"]
+          photograph_count?: number
+          photographer_id?: string
+          stripe_payment_reference?: string | null
+          style_preferences?: string
+          updated_at?: string
+          upload_received_at?: string | null
+          workflow_status?: Database["public"]["Enums"]["workflow_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "orders_photographer_id_fkey"
+            columns: ["photographer_id"]
+            isOneToOne: false
+            referencedRelation: "photographers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      photographers: {
+        Row: {
+          business_name: string
+          created_at: string
+          email: string
+          id: string
+          name: string
+          phone: string | null
+          updated_at: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          business_name: string
+          created_at?: string
+          email: string
+          id?: string
+          name: string
+          phone?: string | null
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          business_name?: string
+          created_at?: string
+          email?: string
+          id?: string
+          name?: string
+          phone?: string | null
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin"
+      payment_status: "pending" | "paid" | "failed" | "refunded"
+      workflow_status:
+        | "awaiting_file_upload"
+        | "files_received"
+        | "awaiting_editing"
+        | "editing_in_progress"
+        | "quality_control"
+        | "ready_for_delivery"
+        | "delivered"
+        | "completed"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -186,6 +363,19 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin"],
+      payment_status: ["pending", "paid", "failed", "refunded"],
+      workflow_status: [
+        "awaiting_file_upload",
+        "files_received",
+        "awaiting_editing",
+        "editing_in_progress",
+        "quality_control",
+        "ready_for_delivery",
+        "delivered",
+        "completed",
+      ],
+    },
   },
 } as const
