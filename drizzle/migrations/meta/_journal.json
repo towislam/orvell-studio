@@ -15,6 +15,13 @@
       "when": 1797168542355,
       "tag": "0001_create_order_management_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797168908825,
+      "tag": "0002_lock_user_roles_privileges",
+      "breakpoints": true
     }
   ]
 }

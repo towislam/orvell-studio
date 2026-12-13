@@ -41,3 +41,5 @@ use the editor.
 - Keep package data, integer-pence pricing and user-supplied Stripe Payment Links in src/lib/pricing-catalog.ts to keep all pricing displays consistent; package actions use external checkout links while custom quotations remain contact enquiries.
 
 - Order system data lives in photographers, orders and order_internal_notes with admin access decided by has_role() on user_roles; keep anything customers must not see (internal notes) in its own admin-only table because RLS cannot hide columns, and store file links only, never files.
+
+- Accounts are created server-side only: public sign-up stays off, /auth offers sign-in and password reset but never registration, protected pages live under src/routes/_authenticated/, and roles are granted only by server-side data changes to user_roles, so no visitor can self-register or self-promote.
