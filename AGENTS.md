@@ -53,3 +53,5 @@ use the editor.
 - Webhook logs are one JSON line per delivery with Stripe event and session references, type, outcome and reason; never log request bodies, signatures, keys or customer details.
 
 - Keep owner-approved policy text (refunds, future terms) word for word in its own file under src/lib/, rendered by a leaf route and linked from the shared footer, so legal wording is never paraphrased by page code.
+
+- App emails are React Email templates in src/lib/email-templates/ (shared styles in shared.tsx, registered in registry.ts) and are sent only from server code through sendTemplateEmail with an idempotency key derived from the order id and template name; never add a generic send endpoint, queue, email table or unsubscribe page, and keep /lovable/* out of all middleware, because Lovable handles delivery, suppression and unsubscribes.
