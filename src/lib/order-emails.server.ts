@@ -38,7 +38,7 @@ function createOrderEmailDeps(): OrderEmailDeps {
         kind === 'confirmation'
           ? // A receipt the customer needs for their records: sent without the unsubscribe footer.
             await sendTemplateEmail('order-confirmation', order.customer.email, { templateData: confirmationEmailData(order), idempotencyKey: orderEmailKey(kind, order.id), replyTo: CONTACT, essential: true })
-          : await sendTemplateEmail('new-order-admin', CONTACT, { templateData: adminEmailData(order), idempotencyKey: orderEmailKey(kind, order.id) });
+          : await sendTemplateEmail('new-order-admin', CONTACT, { templateData: adminEmailData(order), idempotencyKey: orderEmailKey(kind, order.id), replyTo: CONTACT });
       if (result.sent) return 'sent';
       if (result.reason === 'recipient_suppressed') return 'suppressed';
       throw new Error('unexpected send result');

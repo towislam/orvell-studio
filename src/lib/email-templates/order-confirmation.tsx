@@ -13,7 +13,7 @@ export interface OrderConfirmationProps {
 
 const steps = [
   'We will send you the secure MASV upload instructions in a separate email, now that your payment has been received.',
-  'When you upload your photographs, please complete the project information form, including your wedding date, project details, editing instructions and style preferences.',
+  'When you upload your photographs, please complete the project information form, including your wedding date, project name, editing preferences and special editing instructions.',
   'Once we have everything we need, we begin work on your gallery. Our target turnaround is 2–3 working days after all required files and editing instructions have been received, subject to project size and workload. This is a target, not a guarantee.',
   'Your finished gallery is delivered to you through MASV using a secure download link.',
 ]
