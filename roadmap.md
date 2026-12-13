@@ -11,3 +11,4 @@
 - [x] Connect and verify all five supplied Stripe Payment Links without making payments; preserve custom quotations and pricing design.
 - [x] Create and verify the approved order system tables and access rules (photographers, orders, order_internal_notes, user_roles); dashboard and admin account wait for a later request.
 - [x] Private administrator account created: registration closed, private sign-in and password pages, admin role assigned server-side. Owner confirmed sign-in and administrator access on 13 December 2026.
+- [x] Private admin dashboard built and verified as the administrator (overview, photographers, orders with search and filters, order details, notes, file links); test records removed. Not yet on the live site until published; a signed-in non-admin account was not tested in the browser.

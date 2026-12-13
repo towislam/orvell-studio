@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -125,6 +126,8 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+  // The private admin area has its own navigation, so the public header and footer are left out there.
+  const isAdminArea = useRouterState({ select: (state) => state.location.pathname.startsWith("/admin") });
 
   // Single auth listener: refresh routes only when the signed-in identity changes.
   useEffect(() => {
@@ -139,9 +142,9 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <StudioHeader />
+      {!isAdminArea && <StudioHeader />}
       <Outlet />
-      <StudioFooter />
+      {!isAdminArea && <StudioFooter />}
     </QueryClientProvider>
   );
 }

@@ -1,0 +1,64 @@
+import { queryOptions } from '@tanstack/react-query';
+import { notFound } from '@tanstack/react-router';
+import { supabase } from '@/integrations/supabase/client';
+import type { Tables } from '@/integrations/supabase/types';
+
+// Every read here runs as the signed-in user, so the database's own access rules decide what comes back.
+export type Photographer = Tables<'photographers'>;
+export type InternalNote = Tables<'order_internal_notes'>;
+export type OrderRow = Tables<'orders'> & { photographer: Pick<Photographer, 'id' | 'name' | 'business_name' | 'email' | 'phone'> | null };
+
+const ORDER_SELECT = '*, photographer:photographers(id, name, business_name, email, phone)';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const ordersQuery = () =>
+  queryOptions({
+    queryKey: ['admin', 'orders'],
+    queryFn: async (): Promise<OrderRow[]> => {
+      const { data, error } = await supabase.from('orders').select(ORDER_SELECT).order('created_at', { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+
+export const orderQuery = (orderId: string) =>
+  queryOptions({
+    queryKey: ['admin', 'orders', orderId],
+    queryFn: async (): Promise<OrderRow> => {
+      if (!UUID.test(orderId)) throw notFound();
+      const { data, error } = await supabase.from('orders').select(ORDER_SELECT).eq('id', orderId).maybeSingle();
+      if (error) throw error;
+      if (!data) throw notFound();
+      return data;
+    },
+  });
+
+export const notesQuery = (orderId: string) =>
+  queryOptions({
+    queryKey: ['admin', 'notes', orderId],
+    queryFn: async (): Promise<InternalNote[]> => {
+      if (!UUID.test(orderId)) return [];
+      const { data, error } = await supabase.from('order_internal_notes').select('*').eq('order_id', orderId).order('created_at', { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+
+export const photographersQuery = () =>
+  queryOptions({
+    queryKey: ['admin', 'photographers'],
+    queryFn: async (): Promise<Photographer[]> => {
+      const { data, error } = await supabase.from('photographers').select('*').order('business_name');
+      if (error) throw error;
+      return data;
+    },
+  });
+
+/** Plain-language message for a failed save. */
+export function saveErrorMessage(error: unknown): string {
+  const code = typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : '';
+  if (code === '23505') return 'A photographer with this email already exists.';
+  if (code === '23503') return 'This photographer has orders, so they cannot be removed.';
+  if (code === '42501') return 'Your account is not allowed to make this change.';
+  return 'The change could not be saved. Please try again.';
+}

@@ -44,3 +44,5 @@ use the editor.
 
 - Accounts are created server-side only: public sign-up stays off, /auth offers sign-in and password reset but never registration, protected pages live under src/routes/_authenticated/, and roles are granted only by server-side data changes to user_roles, so no visitor can self-register or self-promote.
 - Emailed account links are built with emailLinkOrigin() in src/lib/site-url.ts, never raw window.location.origin: Lovable preview addresses require a Lovable login, so links requested there must open on the public site.
+
+- The admin dashboard lives under src/routes/_authenticated/admin/ behind a has_role() check and reads and writes the existing tables with the signed-in browser client, so RLS stays the enforcement; shared reads are in src/lib/admin-queries.ts and status, revenue and link rules in src/lib/order-workflow.ts so every screen counts the same way.
