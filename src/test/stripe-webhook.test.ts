@@ -6,13 +6,18 @@ const TEST = 'whsec_unit_test_test';
 const NOW = 1_800_000_000;
 const SIGNATURE_LINK = 'https://buy.stripe.com/bJe7sKahWfQ97j66i51Fe02';
 
-function setup(linkUrl: string | null = SIGNATURE_LINK) {
+// What "Stripe" answers when asked for a session: by default the session of the last delivered event,
+// or the override a test sets to make Stripe disagree with the event.
+let lastDelivered: Record<string, unknown> | null = null;
+
+function setup(linkUrl: string | null = SIGNATURE_LINK, stripeSession?: Record<string, unknown> | null) {
   const orders: NewStripeOrder[] = [];
   const photographers: string[] = [];
   const notes: string[] = [];
   const deps: WebhookDeps = {
     secrets: { live: LIVE, test: TEST },
     nowSeconds: NOW,
+    retrieveCheckoutSession: async () => (stripeSession !== undefined ? stripeSession : lastDelivered),
     livePaymentLinkUrl: async () => linkUrl,
     orderExists: async (reference) => orders.some((order) => order.stripe_payment_reference === reference),
     findOrCreatePhotographer: async ({ email }) => {
@@ -55,6 +60,8 @@ function event(overrides: Record<string, unknown> = {}, session: Record<string, 
 }
 
 async function deliver(deps: WebhookDeps, body: string, secret = LIVE, timestamp = NOW) {
+  const sent = JSON.parse(body) as { livemode: boolean; data: { object: Record<string, unknown> } };
+  lastDelivered = { ...sent.data.object, livemode: sent.livemode };
   const signature = await signStripePayload(secret, String(timestamp), body);
   return handleStripeWebhook(body, `t=${timestamp},v1=${signature}`, deps);
 }
@@ -146,6 +153,47 @@ describe('Stripe checkout webhook', () => {
       expect(notes[0]).toContain('STRIPE TEST MODE');
     },
   );
+
+  const stripeCopy = (changes: Record<string, unknown> = {}) => ({ ...(JSON.parse(event()) as { data: { object: Record<string, unknown> } }).data.object, livemode: true, ...changes });
+
+  it('creates nothing when Stripe has no such Checkout Session', async () => {
+    const { deps, orders } = setup(SIGNATURE_LINK, null);
+    expect((await deliver(deps, event())).body).toMatchObject({ outcome: 'ignored', reason: 'checkout_session_not_found' });
+    expect(orders).toHaveLength(0);
+  });
+
+  it.each([
+    ['is unpaid', { payment_status: 'unpaid' }, 'not_paid'],
+    ['is not in GBP', { currency: 'usd' }, 'unexpected_currency'],
+    ['has no payment link', { payment_link: null }, 'not_a_package_payment_link'],
+    ['has a total that differs from the package price', { amount_total: 38400 }, 'amount_does_not_match_package'],
+    ['is a different session', { id: 'cs_other' }, 'checkout_session_mismatch'],
+    ['belongs to test mode', { livemode: false }, 'checkout_session_mismatch'],
+  ] as const)('creates nothing when the event looks valid but the session Stripe returns %s', async (_label, changes, reason) => {
+    const { deps, orders } = setup(SIGNATURE_LINK, stripeCopy(changes));
+    expect((await deliver(deps, event())).body).toMatchObject({ outcome: 'ignored', reason });
+    expect(orders).toHaveLength(0);
+  });
+
+  it('creates nothing when the session Stripe returns uses a link that is not a package link', async () => {
+    const { deps, orders } = setup('https://buy.stripe.com/somethingElse', stripeCopy());
+    expect((await deliver(deps, event())).body.reason).toBe('payment_link_not_a_package');
+    expect(orders).toHaveLength(0);
+  });
+
+  it('takes the customer and payment reference from Stripe, not from the event', async () => {
+    const { deps, orders, photographers } = setup(SIGNATURE_LINK, stripeCopy({ payment_intent: 'pi_from_stripe', customer_details: { email: 'real@example.com', name: 'Real Customer' } }));
+    await deliver(deps, event({}, { payment_intent: 'pi_from_event', customer_details: { email: 'other@example.com' } }));
+    expect(orders.map((order) => order.stripe_payment_reference)).toEqual(['pi_from_stripe']);
+    expect(photographers).toEqual(['real@example.com']);
+  });
+
+  it('does not create a second order for a session Stripe confirms but which was already processed', async () => {
+    const { deps, orders } = setup(SIGNATURE_LINK, stripeCopy());
+    await deliver(deps, event());
+    expect((await deliver(deps, event({ id: 'evt_9' }))).body.outcome).toBe('duplicate');
+    expect(orders).toHaveLength(1);
+  });
 
   it('ignores a test-mode amount that is not a package price', async () => {
     const { deps, orders } = setup();

@@ -62,6 +62,8 @@ const sessionSchema = z.object({
   payment_intent: optionalText,
   customer_details: z.object({ email: optionalText, name: optionalText, phone: optionalText, business_name: optionalText }).nullish(),
 });
+/** The session as Stripe returns it when asked directly; every order decision is made from this, not from the event. */
+const retrievedSessionSchema = sessionSchema.extend({ livemode: z.boolean() });
 
 export type NewStripeOrder = {
   photographer_id: string;
@@ -77,6 +79,8 @@ export type WebhookDeps = {
   /** Signing secrets: live for real payments, test only while testing in Stripe test mode. */
   secrets: { live?: string | undefined; test?: string | undefined };
   nowSeconds: number;
+  /** The Checkout Session asked from Stripe itself with the secret key of that mode; null when Stripe has no such session. */
+  retrieveCheckoutSession: (sessionId: string, livemode: boolean) => Promise<unknown | null>;
   /** The buy.stripe.com address of a live payment link, asked from Stripe itself; null when Stripe has no such link. */
   livePaymentLinkUrl: (paymentLinkId: string) => Promise<string | null>;
   orderExists: (paymentReference: string) => Promise<boolean>;
@@ -111,9 +115,18 @@ export async function handleStripeWebhook(rawBody: string, signatureHeader: stri
   if (event.data.livemode !== signedLive) return rejected(400, 'mode_mismatch');
   if (!handledEventTypes.includes(event.data.type)) return ignored('event_type_not_handled');
 
-  const parsed = sessionSchema.safeParse(event.data.data.object);
-  if (!parsed.success) return rejected(400, 'invalid_payload');
+  const claimed = sessionSchema.safeParse(event.data.data.object);
+  if (!claimed.success) return rejected(400, 'invalid_payload');
+  // An event that itself says unpaid needs no question to Stripe; the async success event follows if the payment clears.
+  if (claimed.data.payment_status !== 'paid') return ignored('not_paid');
+
+  // From here on only Stripe's own copy of the session is used: the event only told us which session to ask about.
+  const retrieved = await deps.retrieveCheckoutSession(claimed.data.id, event.data.livemode);
+  if (!retrieved) return ignored('checkout_session_not_found');
+  const parsed = retrievedSessionSchema.safeParse(retrieved);
+  if (!parsed.success) return ignored('checkout_session_unreadable');
   const session = parsed.data;
+  if (session.id !== claimed.data.id || session.livemode !== event.data.livemode) return ignored('checkout_session_mismatch');
 
   if (session.payment_status !== 'paid') return ignored('not_paid');
   if (session.mode !== 'payment' || !session.payment_link) return ignored('not_a_package_payment_link');

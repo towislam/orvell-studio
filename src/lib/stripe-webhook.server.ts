@@ -15,6 +15,20 @@ export function createWebhookDeps(): WebhookDeps {
   return {
     secrets: { live: process.env['STRIPE_WEBHOOK_SECRET'], test: process.env['STRIPE_WEBHOOK_SECRET_TEST'] },
     nowSeconds: Math.floor(Date.now() / 1000),
+    async retrieveCheckoutSession(sessionId, livemode) {
+      // A session belongs to one mode, so it is asked for with that mode's key; the live key never sees test sessions.
+      const key = process.env[livemode ? 'STRIPE_SECRET_KEY' : 'STRIPE_SECRET_KEY_TEST'];
+      if (!key) {
+        if (livemode) throw new Error('STRIPE_SECRET_KEY is not configured');
+        console.warn('[stripe-webhook] test payment ignored: STRIPE_SECRET_KEY_TEST is not configured');
+        return null;
+      }
+      if (!/^cs_(live|test)_[A-Za-z0-9]+$/.test(sessionId)) return null;
+      const response = await fetch(`https://api.stripe.com/v1/checkout/sessions/${sessionId}`, { headers: { Authorization: `Bearer ${key}` } });
+      if (response.status === 404) return null;
+      if (!response.ok) throw new Error(`Stripe checkout session lookup failed: ${response.status}`);
+      return (await response.json()) as unknown;
+    },
     async livePaymentLinkUrl(paymentLinkId) {
       const key = process.env['STRIPE_SECRET_KEY'];
       if (!key) throw new Error('STRIPE_SECRET_KEY is not configured');
