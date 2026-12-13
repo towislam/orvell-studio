@@ -127,7 +127,8 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
   // The private admin area has its own navigation, so the public header and footer are left out there.
-  const isAdminArea = useRouterState({ select: (state) => state.location.pathname.startsWith("/admin") });
+  // The settled address is used so a sign-in redirect during first load does not swap the layout mid-render.
+  const isAdminArea = useRouterState({ select: (state) => (state.resolvedLocation ?? state.location).pathname.startsWith("/admin") });
 
   // Single auth listener: refresh routes only when the signed-in identity changes.
   useEffect(() => {
