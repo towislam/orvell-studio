@@ -5,12 +5,7 @@ import reception from '@/assets/reception.asset.json';
 import candid from '@/assets/candid.asset.json';
 import details from '@/assets/details.asset.json';
 export const photos = { hero:hero.url, bride:bride.url, couple:couple.url, reception:reception.url, candid:candid.url, details:details.url };
-export const services = [
- { title:'Photo Culling', description:'Thoughtful selection of the strongest photographs, preserving the story of the day.', detail:'We look beyond the technically perfect frame to the moments that matter. Duplicates, missed focus and unnecessary frames are removed, while genuine emotion, meaningful details and the rhythm of the day remain.' },
- { title:'Wedding Gallery Editing', description:'Consistent, scene-aware colour and exposure, from the first look to the last dance.', detail:'From changing daylight to the warmth of the reception, each scene receives considered colour, exposure and tonal adjustments. The full collection feels cohesive without losing the atmosphere of each moment.' },
- { title:'Hero Image Retouching', description:'A considered finishing touch for your portraits and portfolio-worthy moments.', detail:'Selected photographs receive closer attention: subtle skin refinement, distracting elements and the small details that make a difference. The intention is always natural, sensitive finishing—not an overworked image.' },
- { title:'Style Matching', description:'Your signature look, carefully understood and carried through every image.', detail:'We take time to understand your finished work, reference galleries and creative preferences. Your approach to colour, contrast and skin tones guides the edit, so the result feels recognisably yours.' },
-];
+export { services } from './service-catalog';
 export const gallery = [
  { src:photos.couple, category:'Bride & Groom', alt:'A newlywed couple laughing together in a garden' },
  { src:photos.bride, category:'Bride & Groom', alt:'An editorial bridal portrait with an ivory rose bouquet' },

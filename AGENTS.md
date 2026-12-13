@@ -36,3 +36,5 @@ use the editor.
 - Keep studio visual roles in src/styles.css and interactive controls in the shared Button component so the editorial design stays consistent.
 
 - Keep brand-name replacements limited to copy, metadata, the shared wordmark and its favicon; preserve studio styles, photography and enquiry logic to avoid unintended redesigns.
+
+- Keep service names and descriptions in src/lib/service-catalog.ts, shared by page displays and enquiry options/validation, so every entry point offers the same services without loading media into validation.

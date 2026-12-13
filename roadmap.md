@@ -5,3 +5,5 @@
 - [x] Verify mobile navigation, images, gallery and page metadata.
 
 - [x] Verify ORVELL name-only rebrand across all pages and mobile navigation.
+
+- [x] Verify the four approved services across homepage, Services and enquiry choices.
