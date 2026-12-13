@@ -90,6 +90,26 @@
 .gallery-toolbar { display:flex; flex-wrap:wrap; gap:8px; padding-bottom:32px; } .filter-button { min-height:38px; border-radius:0; font-size:11px; padding:0 15px; }
 .gallery-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:22px; } .gallery-item { margin:0; } .gallery-item:nth-child(3n + 2) { margin-top:40px; } .gallery-item img { width:100%; aspect-ratio:3/4; object-fit:cover; } .gallery-item:nth-child(3n) img { aspect-ratio:1/1; } .gallery-item figcaption { font-size:11px; color:var(--muted-foreground); margin-top:12px; }
 .gallery-note { font-size:11px; color:var(--muted-foreground); margin-top:30px; line-height:1.8; }
+.pricing-section { border-top:1px solid var(--border); }
+.pricing-intro { max-width:340px; }
+.pricing-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:14px; }
+.pricing-card { min-width:0; display:flex; flex-direction:column; padding:24px 18px; border:1px solid var(--border); background:var(--card); }
+.pricing-card-recommended { border-color:var(--olive); background:var(--secondary); }
+.pricing-recommendation { min-height:28px; font-size:9px; text-transform:uppercase; letter-spacing:0.1em; color:var(--primary); }
+.pricing-recommendation span { border-bottom:1px solid var(--olive); padding-bottom:5px; }
+.pricing-card h3 { font-family:var(--font-sans); font-size:11px; font-weight:500; letter-spacing:0.12em; }
+.pricing-count { margin-top:24px; font-size:11px; line-height:1.8; color:var(--muted-foreground); }
+.pricing-count strong { font-family:var(--font-serif); font-size:36px; font-weight:400; color:var(--foreground); }
+.pricing-price { font-family:var(--font-serif); font-size:48px; line-height:1; margin:25px 0 12px; }
+.pricing-rate { font-size:10px; line-height:1.7; color:var(--muted-foreground); margin-bottom:28px; }
+.pricing-action { width:100%; padding:0 10px; gap:8px; font-size:11px; margin-top:auto; }
+.pricing-details { display:grid; grid-template-columns:1fr 1fr; gap:10%; margin-top:40px; padding-top:32px; border-top:1px solid var(--border); }
+.pricing-inclusions { list-style:none; padding:0; margin:0; display:grid; gap:14px; font-size:12px; }
+.pricing-inclusions li { display:flex; align-items:start; gap:12px; }
+.pricing-inclusions svg { width:14px; height:14px; color:var(--olive); flex-shrink:0; }
+.pricing-notes p + p { margin-top:20px; }
+@media(max-width:1050px) { .pricing-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media(max-width:640px) { .pricing-grid { grid-template-columns:1fr; gap:18px; } .pricing-card { padding:26px; } .pricing-details { grid-template-columns:1fr; gap:32px; } }
 .about-quote { font-size:43px; line-height:1.2; margin-bottom:25px; } .founder-area { border-top:1px solid var(--border); display:grid; grid-template-columns:1fr 1fr; gap:50px; } .portrait-placeholder { min-height:290px; background:var(--secondary); display:grid; place-items:center; color:var(--muted-foreground); font-size:12px; } .founder-area h2 { font-size:40px; margin-bottom:20px; }
 .contact-layout { display:grid; grid-template-columns:0.75fr 1.25fr; gap:12%; padding-top:10px; } .contact-aside h2 { font-size:35px; margin-bottom:20px; } .contact-aside p { margin-bottom:26px; } .contact-form { display:grid; grid-template-columns:1fr 1fr; gap:24px; } .form-field { display:flex; flex-direction:column; gap:10px; } .form-field label { font-size:12px; } .form-field input,.form-field select,.form-field textarea { width:100%; background:transparent; border:1px solid var(--border); border-radius:2px; padding:12px; color:var(--foreground); font-family:var(--font-sans); font-size:13px; min-height:46px; } .form-field textarea { min-height:150px; resize:vertical; } .form-field :focus { outline:1px solid var(--olive); } .form-wide { grid-column:1/-1; } .privacy-note { font-size:11px; line-height:1.8; color:var(--muted-foreground); } .form-success { padding:38px 0; } .form-success h2 { font-size:40px; margin-bottom:20px; } .honeypot { position:absolute; left:-10000px; }
 @media(min-width:1600px) { .hero-content { padding-left:10%; } .hero { height:760px; } }

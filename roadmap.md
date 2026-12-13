@@ -7,3 +7,4 @@
 - [x] Verify ORVELL name-only rebrand across all pages and mobile navigation.
 
 - [x] Verify the four approved services across homepage, Services and enquiry choices.
+- [x] Add approved pricing to Home and Services and verify all package enquiry actions on desktop and mobile.
