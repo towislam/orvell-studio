@@ -43,138 +43,197 @@ export async function verifyStripeSignature(header: string | null, body: string,
   return signatures.some((signature) => constantTimeEqual(signature, expected));
 }
 
+const SAFE_ID = /^[A-Za-z0-9_]{1,255}$/;
 const eventSchema = z.object({
-  id: z.string().min(1).max(255),
+  id: z.string().regex(SAFE_ID),
   type: z.string().max(255),
   livemode: z.boolean(),
   data: z.object({ object: z.unknown() }),
 });
 
-const optionalText = z.string().max(500).nullish();
-const sessionSchema = z.object({
-  id: z.string().min(1).max(255),
-  object: z.literal('checkout.session'),
-  mode: optionalText,
-  payment_status: z.string().max(50),
-  amount_total: z.number().int().nullish(),
-  currency: optionalText,
-  payment_link: optionalText,
-  payment_intent: optionalText,
-  customer_details: z.object({ email: optionalText, name: optionalText, phone: optionalText, business_name: optionalText }).nullish(),
-});
-/** The session as Stripe returns it when asked directly; every order decision is made from this, not from the event. */
-const retrievedSessionSchema = sessionSchema.extend({ livemode: z.boolean() });
+/** The event only has to name a session; nothing else in it is used to decide an order. */
+const claimedSessionSchema = z.object({ id: z.string().regex(SAFE_ID), payment_status: z.string().max(50).nullish().catch(null) });
 
-export type NewStripeOrder = {
-  photographer_id: string;
-  package_name: string;
-  photograph_count: number;
-  amount_pence: number;
-  currency: 'gbp';
-  stripe_payment_reference: string;
-  payment_status: 'paid';
+const lenientText = z.string().max(500).nullish().catch(null);
+/**
+ * The session as Stripe returns it when asked directly; every order decision is made from this copy.
+ * Only what identifies the session must be well formed: anything else that is odd fails a later check
+ * and is recorded for an administrator instead of being dropped.
+ */
+const retrievedSessionSchema = z.object({
+  id: z.string().min(1).max(255),
+  livemode: z.boolean(),
+  payment_status: z.string().max(50),
+  mode: lenientText,
+  amount_total: z.number().int().nullish().catch(null),
+  currency: lenientText,
+  payment_link: lenientText,
+  payment_intent: lenientText,
+  customer_details: z.object({ email: lenientText, name: lenientText, phone: lenientText, business_name: lenientText }).nullish().catch(null),
+});
+
+/** Which Stripe event and Checkout Session a decision is about. These references are not sensitive. */
+export type SessionRef = { eventId: string; eventType: string; sessionId: string; livemode: boolean };
+
+/** A payment Stripe confirms as paid that could not become an order. Holds no customer details. */
+export type PaidException = SessionRef & { amountPence: number | null; currency: string | null; packageName: string | null; reason: string };
+
+export type StripeOrderInput = {
+  sessionId: string;
+  paymentReference: string;
+  customer: { email: string; name: string; business_name: string; phone: string | null };
+  packageName: string;
+  photographCount: number;
+  amountPence: number;
+  note: string;
 };
 
-export type WebhookDeps = {
-  /** Signing secrets: live for real payments, test only while testing in Stripe test mode. */
-  secrets: { live?: string | undefined; test?: string | undefined };
-  nowSeconds: number;
+export type ProcessDeps = {
   /** The Checkout Session asked from Stripe itself with the secret key of that mode; null when Stripe has no such session. */
   retrieveCheckoutSession: (sessionId: string, livemode: boolean) => Promise<unknown | null>;
   /** The buy.stripe.com address of a live payment link, asked from Stripe itself; null when Stripe has no such link. */
   livePaymentLinkUrl: (paymentLinkId: string) => Promise<string | null>;
-  orderExists: (paymentReference: string) => Promise<boolean>;
-  findOrCreatePhotographer: (customer: { email: string; name: string; business_name: string; phone: string | null }) => Promise<string>;
-  /** Returns null when an order with this payment reference already exists. */
-  createOrder: (order: NewStripeOrder) => Promise<{ id: string } | null>;
-  addInternalNote: (orderId: string, note: string) => Promise<void>;
+  /** Saves photographer, order and note together or not at all. Returns null when this payment already has an order. */
+  createOrder: (order: StripeOrderInput) => Promise<{ id: string } | null>;
+  /** Makes a refused paid payment visible to administrators; one record per session. */
+  recordPaidException: (exception: PaidException) => Promise<void>;
 };
 
-export type WebhookResult = { status: number; body: { received: boolean; outcome: 'order_created' | 'duplicate' | 'ignored' | 'rejected'; reason?: string } };
+export type WebhookDeps = ProcessDeps & {
+  /** Signing secrets: live for real payments, test only while testing in Stripe test mode. */
+  secrets: { live?: string | undefined; test?: string | undefined };
+  nowSeconds: number;
+};
 
-const ignored = (reason: string): WebhookResult => ({ status: 200, body: { received: true, outcome: 'ignored', reason } });
-const rejected = (status: number, reason: string): WebhookResult => ({ status, body: { received: false, outcome: 'rejected', reason } });
+export type ProcessOutcome = 'order_created' | 'duplicate' | 'ignored' | 'exception_recorded';
+export type ProcessResult = { outcome: ProcessOutcome; reason?: string };
+
+/** One safe line per delivery: references and outcome only, never secrets, signatures or customer details. */
+export type WebhookLog = { status: number; outcome: string; reason?: string; event?: string; session?: string; type?: string; livemode?: boolean; error?: string };
+export type WebhookResult = { status: number; body: { received: boolean; outcome: ProcessOutcome | 'rejected'; reason?: string }; log: WebhookLog };
+
+/**
+ * Decides what one Checkout Session becomes, from Stripe's own copy of it. Used by the webhook and by an
+ * administrator reprocessing an exception, so both follow the same rules and the same duplicate guard.
+ * Once Stripe confirms the session as paid, every refusal is recorded for administrators. Throws on a
+ * temporary failure so the caller can ask for a retry.
+ */
+export async function processCheckoutSession(ref: SessionRef, deps: ProcessDeps): Promise<ProcessResult> {
+  const retrieved = await deps.retrieveCheckoutSession(ref.sessionId, ref.livemode);
+  if (!retrieved) return { outcome: 'ignored', reason: 'checkout_session_not_found' };
+  const parsed = retrievedSessionSchema.safeParse(retrieved);
+  if (!parsed.success) return { outcome: 'ignored', reason: 'checkout_session_unreadable' };
+  const session = parsed.data;
+  if (session.id !== ref.sessionId || session.livemode !== ref.livemode) return { outcome: 'ignored', reason: 'checkout_session_mismatch' };
+  if (session.payment_status !== 'paid') return { outcome: 'ignored', reason: 'not_paid' };
+
+  // Stripe confirms this payment was taken: from here nothing is dropped without a record.
+  const amountPence = session.amount_total ?? null;
+  const currency = session.currency?.toLowerCase().slice(0, 10) ?? null;
+  const refuse = async (reason: string, packageName: string | null = null): Promise<ProcessResult> => {
+    await deps.recordPaidException({ ...ref, amountPence, currency, packageName, reason });
+    return { outcome: 'exception_recorded', reason };
+  };
+
+  if (session.mode !== 'payment' || !session.payment_link) return refuse('not_a_package_payment_link');
+  if (currency !== 'gbp') return refuse('unexpected_currency');
+
+  let item: (typeof packages)[number] | undefined;
+  if (ref.livemode) {
+    // Live payments must come from one of the five payment links on the website, as Stripe itself reports them.
+    const url = await deps.livePaymentLinkUrl(session.payment_link);
+    item = url ? packages.find((entry) => entry.paymentUrl === url) : undefined;
+    if (!item) return refuse('payment_link_not_a_package');
+    if (amountPence !== item.pricePence) return refuse('amount_does_not_match_package', item.name);
+  } else {
+    // Test-mode links have different addresses, so a test payment is matched by its exact package price.
+    item = packages.find((entry) => entry.pricePence === amountPence);
+    if (!item) return refuse('amount_does_not_match_package');
+  }
+  const packageName = ref.livemode ? item.name : `${item.name} (TEST)`;
+
+  const email = session.customer_details?.email?.trim().toLowerCase() ?? '';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 255) return refuse('no_customer_email', packageName);
+
+  const name = session.customer_details?.name?.trim() || email;
+  const origin = `Created automatically from a Stripe payment. Checkout session ${session.id}, event ${ref.eventId}.`;
+  let order: { id: string } | null;
+  try {
+    order = await deps.createOrder({
+      sessionId: session.id,
+      paymentReference: session.payment_intent || session.id,
+      customer: { email, name, business_name: session.customer_details?.business_name?.trim() || name, phone: session.customer_details?.phone?.trim() || null },
+      packageName,
+      photographCount: item.photographs,
+      amountPence: item.pricePence,
+      note: ref.livemode ? origin : `STRIPE TEST MODE: not a real payment, delete after testing. ${origin}`,
+    });
+  } catch (error) {
+    // The payment is real, so leave a visible record even though the caller will also ask Stripe to retry.
+    try {
+      await deps.recordPaidException({ ...ref, amountPence, currency, packageName, reason: 'order_creation_failed' });
+    } catch {
+      // The retry requested by the rethrown error is the remaining safety net.
+    }
+    throw error;
+  }
+  return { outcome: order ? 'order_created' : 'duplicate' };
+}
+
+const SAFE_TYPE = /^[a-z0-9._]{1,100}$/;
 
 export async function handleStripeWebhook(rawBody: string, signatureHeader: string | null, deps: WebhookDeps): Promise<WebhookResult> {
+  const reject = (status: number, reason: string, context: Partial<WebhookLog> = {}): WebhookResult => ({
+    status,
+    body: { received: false, outcome: 'rejected', reason },
+    log: { status, outcome: 'rejected', reason, ...context },
+  });
+  const accept = (result: ProcessResult, context: Partial<WebhookLog>): WebhookResult => ({
+    status: 200,
+    body: { received: true, ...result },
+    log: { status: 200, ...result, ...context },
+  });
+
   const { live, test } = deps.secrets;
-  if (!live && !test) return rejected(503, 'webhook_not_configured');
+  if (!live && !test) return reject(503, 'webhook_not_configured');
 
   const signedLive = live ? await verifyStripeSignature(signatureHeader, rawBody, live, deps.nowSeconds) : false;
   const signedTest = !signedLive && test ? await verifyStripeSignature(signatureHeader, rawBody, test, deps.nowSeconds) : false;
-  if (!signedLive && !signedTest) return rejected(400, 'invalid_signature');
+  // An unverified body is never read, so nothing from it reaches the log.
+  if (!signedLive && !signedTest) return reject(400, 'invalid_signature');
 
+  // Stripe signed this delivery. Anything wrong with it from here is permanent, so it is answered with 200
+  // (no pointless retries) unless a retry could genuinely help.
   let json: unknown;
   try {
     json = JSON.parse(rawBody);
   } catch {
-    return rejected(400, 'invalid_payload');
+    return accept({ outcome: 'ignored', reason: 'invalid_payload' }, {});
   }
   const event = eventSchema.safeParse(json);
-  if (!event.success) return rejected(400, 'invalid_payload');
-  // A live event must carry the live signature and a test event the test one.
-  if (event.data.livemode !== signedLive) return rejected(400, 'mode_mismatch');
-  if (!handledEventTypes.includes(event.data.type)) return ignored('event_type_not_handled');
+  if (!event.success) return accept({ outcome: 'ignored', reason: 'invalid_payload' }, {});
+  const context: Partial<WebhookLog> = { event: event.data.id, type: SAFE_TYPE.test(event.data.type) ? event.data.type : 'unknown', livemode: event.data.livemode };
+  // A live event must carry the live signature and a test event the test one; a wrong secret is worth a retry once fixed.
+  if (event.data.livemode !== signedLive) return reject(400, 'mode_mismatch', context);
+  if (!handledEventTypes.includes(event.data.type)) return accept({ outcome: 'ignored', reason: 'event_type_not_handled' }, context);
 
-  const claimed = sessionSchema.safeParse(event.data.data.object);
-  if (!claimed.success) return rejected(400, 'invalid_payload');
+  const claimed = claimedSessionSchema.safeParse(event.data.data.object);
+  if (!claimed.success) return accept({ outcome: 'ignored', reason: 'invalid_payload' }, context);
+  context.session = claimed.data.id;
   // An event that itself says unpaid needs no question to Stripe; the async success event follows if the payment clears.
-  if (claimed.data.payment_status !== 'paid') return ignored('not_paid');
+  if (claimed.data.payment_status && claimed.data.payment_status !== 'paid') return accept({ outcome: 'ignored', reason: 'not_paid' }, context);
 
-  // From here on only Stripe's own copy of the session is used: the event only told us which session to ask about.
-  const retrieved = await deps.retrieveCheckoutSession(claimed.data.id, event.data.livemode);
-  if (!retrieved) return ignored('checkout_session_not_found');
-  const parsed = retrievedSessionSchema.safeParse(retrieved);
-  if (!parsed.success) return ignored('checkout_session_unreadable');
-  const session = parsed.data;
-  if (session.id !== claimed.data.id || session.livemode !== event.data.livemode) return ignored('checkout_session_mismatch');
-
-  if (session.payment_status !== 'paid') return ignored('not_paid');
-  if (session.mode !== 'payment' || !session.payment_link) return ignored('not_a_package_payment_link');
-  if (session.currency?.toLowerCase() !== 'gbp') return ignored('unexpected_currency');
-
-  let item: (typeof packages)[number] | undefined;
-  if (event.data.livemode) {
-    // Live payments must come from one of the five payment links on the website, as Stripe itself reports them.
-    const url = await deps.livePaymentLinkUrl(session.payment_link);
-    item = url ? packages.find((entry) => entry.paymentUrl === url) : undefined;
-    if (!item) return ignored('payment_link_not_a_package');
-    if (session.amount_total !== item.pricePence) return ignored('amount_does_not_match_package');
-  } else {
-    // Test-mode links have different addresses, so a test payment is matched by its exact package price.
-    item = packages.find((entry) => entry.pricePence === session.amount_total);
-    if (!item) return ignored('amount_does_not_match_package');
-  }
-
-  const email = session.customer_details?.email?.trim().toLowerCase() ?? '';
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 255) return ignored('no_customer_email');
-
-  const paymentReference = session.payment_intent || session.id;
-  if (await deps.orderExists(paymentReference)) return { status: 200, body: { received: true, outcome: 'duplicate' } };
-
-  const name = session.customer_details?.name?.trim() || email;
-  const photographerId = await deps.findOrCreatePhotographer({
-    email,
-    name,
-    business_name: session.customer_details?.business_name?.trim() || name,
-    phone: session.customer_details?.phone?.trim() || null,
-  });
-
-  const order = await deps.createOrder({
-    photographer_id: photographerId,
-    package_name: event.data.livemode ? item.name : `${item.name} (TEST)`,
-    photograph_count: item.photographs,
-    amount_pence: item.pricePence,
-    currency: 'gbp',
-    stripe_payment_reference: paymentReference,
-    payment_status: 'paid',
-  });
-  if (!order) return { status: 200, body: { received: true, outcome: 'duplicate' } };
-
-  const origin = `Created automatically from a Stripe payment. Checkout session ${session.id}, event ${event.data.id}.`;
   try {
-    await deps.addInternalNote(order.id, event.data.livemode ? origin : `STRIPE TEST MODE: not a real payment, delete after testing. ${origin}`);
+    const result = await processCheckoutSession({ eventId: event.data.id, eventType: event.data.type, sessionId: claimed.data.id, livemode: event.data.livemode }, deps);
+    return accept(result, context);
   } catch (error) {
-    console.error('[stripe-webhook] order created but the internal note could not be saved', error);
+    // Database or Stripe trouble: a 500 makes Stripe deliver the event again later.
+    return reject(500, 'processing_failed', { ...context, error: safeErrorText(error) });
   }
-  return { status: 200, body: { received: true, outcome: 'order_created' } };
+}
+
+/** Error text for logs. Messages raised by this integration carry codes only; anything else is trimmed and stripped of email-like text. */
+export function safeErrorText(error: unknown): string {
+  const text = error instanceof Error ? error.message : 'unknown error';
+  return text.replace(/[^\s@]+@[^\s@]+/g, '[email]').replace(/\b(sk|rk|whsec)_[A-Za-z0-9_]+/g, '[secret]').slice(0, 200);
 }

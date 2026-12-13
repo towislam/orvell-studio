@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeftRight, Camera, ChartNoAxesColumn, CreditCard, Images, LayoutDashboard, MessageSquare, Package, Settings, ShoppingBag } from 'lucide-react';
+import { ArrowLeftRight, Camera, CircleAlert, ChartNoAxesColumn, CreditCard, Images, LayoutDashboard, MessageSquare, Package, Settings, ShoppingBag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Toaster } from '@/components/ui/sonner';
 import { AdminError } from '@/components/admin-ui';
@@ -25,6 +25,7 @@ const sections = [
   { to: '/admin/photographers', label: 'Photographers', icon: Camera, exact: false },
   { to: '/admin/packages', label: 'Packages', icon: Package, exact: false },
   { to: '/admin/payments', label: 'Payments', icon: CreditCard, exact: false },
+  { to: '/admin/payment-exceptions', label: 'Payment Exceptions', icon: CircleAlert, exact: false },
   { to: '/admin/projects', label: 'Photo Projects', icon: Images, exact: false },
   { to: '/admin/transfers', label: 'File Transfers', icon: ArrowLeftRight, exact: false },
   { to: '/admin/messages', label: 'Messages', icon: MessageSquare, exact: false },

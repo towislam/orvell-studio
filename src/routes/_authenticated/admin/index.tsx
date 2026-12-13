@@ -1,12 +1,12 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { AdminError, AdminHeading, AdminNotFound, formatDate, PaymentBadge, WorkflowBadge } from '@/components/admin-ui';
-import { ordersQuery } from '@/lib/admin-queries';
+import { ordersQuery, paymentExceptionsQuery } from '@/lib/admin-queries';
 import { formatPence, summariseOrders, workflowLabels, workflowStatuses } from '@/lib/order-workflow';
 
 export const Route = createFileRoute('/_authenticated/admin/')({
   loader: async ({ context }) => {
-    await context.queryClient.ensureQueryData(ordersQuery());
+    await Promise.all([context.queryClient.ensureQueryData(ordersQuery()), context.queryClient.ensureQueryData(paymentExceptionsQuery())]);
   },
   head: () => ({ meta: [{ title: 'Overview | ORVELL Admin' }, { name: 'robots', content: 'noindex, nofollow' }] }),
   component: Overview,
@@ -16,6 +16,8 @@ export const Route = createFileRoute('/_authenticated/admin/')({
 
 function Overview() {
   const { data: orders } = useSuspenseQuery(ordersQuery());
+  const { data: exceptions } = useSuspenseQuery(paymentExceptionsQuery());
+  const openExceptions = exceptions.filter((item) => item.status === 'open').length;
   const summary = summariseOrders(orders);
   const stats = [
     { label: 'Total orders', value: String(summary.total), note: 'Every order on record' },
@@ -28,6 +30,9 @@ function Overview() {
   return (
     <>
       <AdminHeading eyebrow="Dashboard" title="Overview" />
+      {openExceptions > 0 && (
+        <p className="admin-alert" role="alert">{openExceptions} paid {openExceptions === 1 ? 'payment has' : 'payments have'} not become an order. <Link to="/admin/payment-exceptions" className="admin-ref">Review payment exceptions</Link></p>
+      )}
       <dl className="admin-stats">
         {stats.map((stat) => (
           <div key={stat.label} className="admin-stat"><dt>{stat.label}</dt><dd>{stat.value}</dd><p>{stat.note}</p></div>

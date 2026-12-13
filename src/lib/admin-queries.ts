@@ -55,6 +55,18 @@ export const photographersQuery = () =>
     },
   });
 
+export type PaymentException = Tables<'stripe_payment_exceptions'> & { order: { id: string; order_reference: string } | null };
+
+export const paymentExceptionsQuery = () =>
+  queryOptions({
+    queryKey: ['admin', 'payment-exceptions'],
+    queryFn: async (): Promise<PaymentException[]> => {
+      const { data, error } = await supabase.from('stripe_payment_exceptions').select('*, order:orders(id, order_reference)').order('created_at', { ascending: false }).limit(500);
+      if (error) throw error;
+      return data;
+    },
+  });
+
 export const enquiriesQuery = () => queryOptions({ queryKey: ['admin', 'enquiries'], queryFn: () => listEnquiries() });
 
 /** Plain-language message for a failed save. */

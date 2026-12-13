@@ -190,6 +190,72 @@ export type Database = {
         }
         Relationships: []
       }
+      stripe_payment_exceptions: {
+        Row: {
+          amount_pence: number | null
+          attempts: number
+          created_at: string
+          currency: string | null
+          event_type: string
+          failure_reason: string
+          id: string
+          last_attempt_at: string
+          livemode: boolean
+          order_id: string | null
+          package_name: string | null
+          resolved_at: string | null
+          status: string
+          stripe_event_id: string
+          stripe_session_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_pence?: number | null
+          attempts?: number
+          created_at?: string
+          currency?: string | null
+          event_type: string
+          failure_reason: string
+          id?: string
+          last_attempt_at?: string
+          livemode: boolean
+          order_id?: string | null
+          package_name?: string | null
+          resolved_at?: string | null
+          status?: string
+          stripe_event_id: string
+          stripe_session_id: string
+          updated_at?: string
+        }
+        Update: {
+          amount_pence?: number | null
+          attempts?: number
+          created_at?: string
+          currency?: string | null
+          event_type?: string
+          failure_reason?: string
+          id?: string
+          last_attempt_at?: string
+          livemode?: boolean
+          order_id?: string | null
+          package_name?: string | null
+          resolved_at?: string | null
+          status?: string
+          stripe_event_id?: string
+          stripe_session_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stripe_payment_exceptions_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -217,12 +283,40 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      create_stripe_order: {
+        Args: {
+          p_amount_pence: number
+          p_business_name: string
+          p_email: string
+          p_name: string
+          p_note: string
+          p_package_name: string
+          p_payment_reference: string
+          p_phone: string
+          p_photograph_count: number
+          p_session_id: string
+        }
+        Returns: string
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
           _user_id: string
         }
         Returns: boolean
+      }
+      record_stripe_payment_exception: {
+        Args: {
+          p_amount_pence: number
+          p_currency: string
+          p_event_id: string
+          p_event_type: string
+          p_livemode: boolean
+          p_package_name: string
+          p_reason: string
+          p_session_id: string
+        }
+        Returns: undefined
       }
     }
     Enums: {

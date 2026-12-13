@@ -23,6 +23,7 @@ import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authentic
 import { Route as AuthenticatedAdminAnalyticsRouteImport } from './routes/_authenticated/admin/analytics'
 import { Route as AuthenticatedAdminMessagesRouteImport } from './routes/_authenticated/admin/messages'
 import { Route as AuthenticatedAdminPackagesRouteImport } from './routes/_authenticated/admin/packages'
+import { Route as AuthenticatedAdminPaymentExceptionsRouteImport } from './routes/_authenticated/admin/payment-exceptions'
 import { Route as AuthenticatedAdminPaymentsRouteImport } from './routes/_authenticated/admin/payments'
 import { Route as AuthenticatedAdminPhotographersRouteImport } from './routes/_authenticated/admin/photographers'
 import { Route as AuthenticatedAdminProjectsRouteImport } from './routes/_authenticated/admin/projects'
@@ -104,6 +105,12 @@ const AuthenticatedAdminPackagesRoute =
     path: '/packages',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
+const AuthenticatedAdminPaymentExceptionsRoute =
+  AuthenticatedAdminPaymentExceptionsRouteImport.update({
+    id: '/payment-exceptions',
+    path: '/payment-exceptions',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
 const AuthenticatedAdminPaymentsRoute =
   AuthenticatedAdminPaymentsRouteImport.update({
     id: '/payments',
@@ -165,6 +172,7 @@ export interface FileRoutesByFullPath {
   '/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/admin/messages': typeof AuthenticatedAdminMessagesRoute
   '/admin/packages': typeof AuthenticatedAdminPackagesRoute
+  '/admin/payment-exceptions': typeof AuthenticatedAdminPaymentExceptionsRoute
   '/admin/payments': typeof AuthenticatedAdminPaymentsRoute
   '/admin/photographers': typeof AuthenticatedAdminPhotographersRoute
   '/admin/projects': typeof AuthenticatedAdminProjectsRoute
@@ -187,6 +195,7 @@ export interface FileRoutesByTo {
   '/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/admin/messages': typeof AuthenticatedAdminMessagesRoute
   '/admin/packages': typeof AuthenticatedAdminPackagesRoute
+  '/admin/payment-exceptions': typeof AuthenticatedAdminPaymentExceptionsRoute
   '/admin/payments': typeof AuthenticatedAdminPaymentsRoute
   '/admin/photographers': typeof AuthenticatedAdminPhotographersRoute
   '/admin/projects': typeof AuthenticatedAdminProjectsRoute
@@ -212,6 +221,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/_authenticated/admin/messages': typeof AuthenticatedAdminMessagesRoute
   '/_authenticated/admin/packages': typeof AuthenticatedAdminPackagesRoute
+  '/_authenticated/admin/payment-exceptions': typeof AuthenticatedAdminPaymentExceptionsRoute
   '/_authenticated/admin/payments': typeof AuthenticatedAdminPaymentsRoute
   '/_authenticated/admin/photographers': typeof AuthenticatedAdminPhotographersRoute
   '/_authenticated/admin/projects': typeof AuthenticatedAdminProjectsRoute
@@ -237,6 +247,7 @@ export interface FileRouteTypes {
     | '/admin/analytics'
     | '/admin/messages'
     | '/admin/packages'
+    | '/admin/payment-exceptions'
     | '/admin/payments'
     | '/admin/photographers'
     | '/admin/projects'
@@ -259,6 +270,7 @@ export interface FileRouteTypes {
     | '/admin/analytics'
     | '/admin/messages'
     | '/admin/packages'
+    | '/admin/payment-exceptions'
     | '/admin/payments'
     | '/admin/photographers'
     | '/admin/projects'
@@ -283,6 +295,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/analytics'
     | '/_authenticated/admin/messages'
     | '/_authenticated/admin/packages'
+    | '/_authenticated/admin/payment-exceptions'
     | '/_authenticated/admin/payments'
     | '/_authenticated/admin/photographers'
     | '/_authenticated/admin/projects'
@@ -406,6 +419,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminPackagesRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/_authenticated/admin/payment-exceptions': {
+      id: '/_authenticated/admin/payment-exceptions'
+      path: '/payment-exceptions'
+      fullPath: '/admin/payment-exceptions'
+      preLoaderRoute: typeof AuthenticatedAdminPaymentExceptionsRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
     '/_authenticated/admin/payments': {
       id: '/_authenticated/admin/payments'
       path: '/payments'
@@ -469,6 +489,7 @@ interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminAnalyticsRoute: typeof AuthenticatedAdminAnalyticsRoute
   AuthenticatedAdminMessagesRoute: typeof AuthenticatedAdminMessagesRoute
   AuthenticatedAdminPackagesRoute: typeof AuthenticatedAdminPackagesRoute
+  AuthenticatedAdminPaymentExceptionsRoute: typeof AuthenticatedAdminPaymentExceptionsRoute
   AuthenticatedAdminPaymentsRoute: typeof AuthenticatedAdminPaymentsRoute
   AuthenticatedAdminPhotographersRoute: typeof AuthenticatedAdminPhotographersRoute
   AuthenticatedAdminProjectsRoute: typeof AuthenticatedAdminProjectsRoute
@@ -484,6 +505,8 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
     AuthenticatedAdminAnalyticsRoute: AuthenticatedAdminAnalyticsRoute,
     AuthenticatedAdminMessagesRoute: AuthenticatedAdminMessagesRoute,
     AuthenticatedAdminPackagesRoute: AuthenticatedAdminPackagesRoute,
+    AuthenticatedAdminPaymentExceptionsRoute:
+      AuthenticatedAdminPaymentExceptionsRoute,
     AuthenticatedAdminPaymentsRoute: AuthenticatedAdminPaymentsRoute,
     AuthenticatedAdminPhotographersRoute: AuthenticatedAdminPhotographersRoute,
     AuthenticatedAdminProjectsRoute: AuthenticatedAdminProjectsRoute,
