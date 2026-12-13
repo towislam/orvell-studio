@@ -8,3 +8,4 @@
 
 - [x] Verify the four approved services across homepage, Services and enquiry choices.
 - [x] Add approved pricing to Home and Services and verify all package enquiry actions on desktop and mobile.
+- [x] Connect and verify all five supplied Stripe Payment Links without making payments; preserve custom quotations and pricing design.

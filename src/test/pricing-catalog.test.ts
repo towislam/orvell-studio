@@ -3,6 +3,15 @@ import { findPackage, packages, packageEnquiryMessage, pricePerPhotographPence }
 
 describe('Approved package prices', () => {
   it.each([
+    ['ESSENTIAL', 'https://buy.stripe.com/14A9AS4XCcDX7j649X1Fe00'],
+    ['CLASSIC', 'https://buy.stripe.com/8x28wO75K9rL7j60XL1Fe01'],
+    ['SIGNATURE', 'https://buy.stripe.com/bJe7sKahWfQ97j66i51Fe02'],
+    ['PREMIUM', 'https://buy.stripe.com/dRm8wO75KeM5gTG49X1Fe03'],
+    ['ULTIMATE', 'https://buy.stripe.com/dRm6oG61GeM58na49X1Fe04'],
+  ])('%s opens the exact approved Stripe Payment Link', (name, paymentUrl) => {
+    expect(findPackage(name)?.paymentUrl).toBe(paymentUrl);
+  });
+  it.each([
     ['ESSENTIAL', 300, 120],
     ['CLASSIC', 500, 200],
     ['SIGNATURE', 800, 320],

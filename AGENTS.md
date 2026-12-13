@@ -38,4 +38,4 @@ use the editor.
 - Keep brand-name replacements limited to copy, metadata, the shared wordmark and its favicon; preserve studio styles, photography and enquiry logic to avoid unintended redesigns.
 
 - Keep service names and descriptions in src/lib/service-catalog.ts, shared by page displays and enquiry options/validation, so every entry point offers the same services without loading media into validation.
-- Keep package data and integer-pence pricing in src/lib/pricing-catalog.ts, shared by StudioPricing and enquiry prefills, to keep prices consistent; package actions are enquiries, not payment links.
+- Keep package data, integer-pence pricing and user-supplied Stripe Payment Links in src/lib/pricing-catalog.ts to keep all pricing displays consistent; package actions use external checkout links while custom quotations remain contact enquiries.

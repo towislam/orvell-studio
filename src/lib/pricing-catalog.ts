@@ -1,10 +1,10 @@
 export const pricePerPhotographPence = 40;
 export const packages = [
-  { name: 'ESSENTIAL', photographs: 300 },
-  { name: 'CLASSIC', photographs: 500 },
-  { name: 'SIGNATURE', photographs: 800 },
-  { name: 'PREMIUM', photographs: 1000 },
-  { name: 'ULTIMATE', photographs: 1500 },
+  { name: 'ESSENTIAL', photographs: 300, paymentUrl: 'https://buy.stripe.com/14A9AS4XCcDX7j649X1Fe00' },
+  { name: 'CLASSIC', photographs: 500, paymentUrl: 'https://buy.stripe.com/8x28wO75K9rL7j60XL1Fe01' },
+  { name: 'SIGNATURE', photographs: 800, paymentUrl: 'https://buy.stripe.com/bJe7sKahWfQ97j66i51Fe02' },
+  { name: 'PREMIUM', photographs: 1000, paymentUrl: 'https://buy.stripe.com/dRm8wO75KeM5gTG49X1Fe03' },
+  { name: 'ULTIMATE', photographs: 1500, paymentUrl: 'https://buy.stripe.com/dRm6oG61GeM58na49X1Fe04' },
 ].map(item => ({ ...item, pricePence: item.photographs * pricePerPhotographPence, recommended: item.name === 'SIGNATURE' }));
 
 export const packageInclusions = [

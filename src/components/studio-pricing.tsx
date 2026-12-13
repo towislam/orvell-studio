@@ -16,7 +16,7 @@ export function StudioPricing() {
         <p className="pricing-count"><strong>{item.photographs.toLocaleString('en-GB')}</strong><br/>edited photographs</p>
         <p className="pricing-price">£{item.pricePence / 100}</p>
         <p className="pricing-rate">£{(pricePerPhotographPence / 100).toFixed(2)} per final edited photograph</p>
-        <Button asChild variant={item.recommended ? 'default' : 'outline'} className="studio-button pricing-action"><Link to="/contact" search={{ package: item.name }} aria-label={`Choose Package — ${item.name}`}>Choose Package <ArrowUpRight/></Link></Button>
+        <Button asChild variant={item.recommended ? 'default' : 'outline'} className="studio-button pricing-action"><a href={item.paymentUrl} aria-label={`Choose Package — ${item.name}`}>Choose Package <ArrowUpRight/></a></Button>
       </article>)}
     </div>
     <div className="pricing-details">
