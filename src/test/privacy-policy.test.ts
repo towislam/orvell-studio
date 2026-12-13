@@ -4,8 +4,8 @@ import { privacySections } from '@/lib/privacy-policy';
 const text = JSON.stringify(privacySections);
 
 describe('Privacy Policy', () => {
-  it('has all 20 sections', () => {
-    expect(privacySections).toHaveLength(20);
+  it('has all 21 sections', () => {
+    expect(privacySections).toHaveLength(21);
   });
 
   it('keeps the 14-day retention for RAW and edited photographs', () => {
@@ -16,6 +16,24 @@ describe('Privacy Policy', () => {
   it('names ORVELL Studio as controller with no placeholder', () => {
     expect(text).not.toMatch(/\[Insert|full legal name/i);
     expect(privacySections[0]?.blocks).toContain('**ORVELL Studio**\nEmail: hello@orvellstudio.com\nWebsite: https://orvellstudio.com');
+  });
+
+  it('offers a paid extension before the period ends and confirms the revised deletion date', () => {
+    expect(text).toContain('Extension requests must be made before the original 14-day retention period expires.');
+    expect(text).toContain('We will confirm the revised deletion date to the customer.');
+  });
+
+  it('explains B2B roles without fixing ORVELL Studio as always processor or controller, and does not replace a DPA', () => {
+    expect(text).toContain('ORVELL Studio may act as a data processor');
+    expect(text).toContain('The precise roles depend on the nature of the processing.');
+    expect(text).toContain('This Privacy Policy does not replace a DPA.');
+  });
+
+  it('names the service providers actually used and keeps the Stripe and MASV links', () => {
+    for (const provider of ['Stripe – ', 'MASV – ', 'Lovable Cloud and its underlying infrastructure providers – ', 'GoDaddy – ']) expect(text).toContain(provider);
+    expect(text).toContain('https://stripe.com/privacy');
+    expect(text).toContain('https://massive.io/privacy-policy/');
+    expect(text).toContain('https://ico.org.uk/');
   });
 
   it('never mentions AI or automated editing', () => {
