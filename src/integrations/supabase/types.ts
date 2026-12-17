@@ -70,6 +70,138 @@ export type Database = {
         }
         Relationships: []
       }
+      engine_idempotency_keys: {
+        Row: {
+          created_at: string
+          endpoint: string
+          http_method: string
+          key: string
+          order_id: string | null
+          request_body_hash: string
+          response_body: NonNullable<Json>
+          response_status: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          endpoint: string
+          http_method: string
+          key: string
+          order_id?: string | null
+          request_body_hash: string
+          response_body: NonNullable<Json>
+          response_status: number
+        }
+        Update: {
+          created_at?: string
+          endpoint?: string
+          http_method?: string
+          key?: string
+          order_id?: string | null
+          request_body_hash?: string
+          response_body?: NonNullable<Json>
+          response_status?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "engine_idempotency_keys_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      order_deliveries: {
+        Row: {
+          approval_nonce: string | null
+          approval_payload: string | null
+          approval_signature: string | null
+          approved_at: string | null
+          approved_by: string | null
+          created_at: string
+          delivery_version: string
+          dispatched_at: string | null
+          downloaded_at: string | null
+          id: string
+          manifest_checksum: string
+          masv_download_event: Json | null
+          masv_package_id: string | null
+          masv_transfer_id: string | null
+          order_id: string
+          photo_count: number
+          recipient_email: string
+          rejected_at: string | null
+          rejected_by: string | null
+          rejection_reason: string | null
+          staged_at: string
+          status: string
+          superseded_at: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          approval_nonce?: string | null
+          approval_payload?: string | null
+          approval_signature?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          delivery_version: string
+          dispatched_at?: string | null
+          downloaded_at?: string | null
+          id?: string
+          manifest_checksum: string
+          masv_download_event?: Json | null
+          masv_package_id?: string | null
+          masv_transfer_id?: string | null
+          order_id: string
+          photo_count: number
+          recipient_email: string
+          rejected_at?: string | null
+          rejected_by?: string | null
+          rejection_reason?: string | null
+          staged_at?: string
+          status?: string
+          superseded_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          approval_nonce?: string | null
+          approval_payload?: string | null
+          approval_signature?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          delivery_version?: string
+          dispatched_at?: string | null
+          downloaded_at?: string | null
+          id?: string
+          manifest_checksum?: string
+          masv_download_event?: Json | null
+          masv_package_id?: string | null
+          masv_transfer_id?: string | null
+          order_id?: string
+          photo_count?: number
+          recipient_email?: string
+          rejected_at?: string | null
+          rejected_by?: string | null
+          rejection_reason?: string | null
+          staged_at?: string
+          status?: string
+          superseded_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_deliveries_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       order_internal_notes: {
         Row: {
           author_id: string | null
@@ -308,6 +440,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      approve_order_delivery: {
+        Args: {
+          p_admin_id: string
+          p_approved_at: string
+          p_delivery_id: string
+          p_nonce: string
+          p_payload: string
+          p_signature: string
+        }
+        Returns: Json
+      }
       create_stripe_order: {
         Args: {
           p_amount_pence: number
@@ -322,6 +465,37 @@ export type Database = {
           p_session_id: string
         }
         Returns: string
+      }
+      engine_mark_dispatched: {
+        Args: {
+          p_delivery_version: string
+          p_manifest_checksum: string
+          p_masv_package_id: string
+          p_masv_transfer_id: string
+          p_nonce: string
+          p_order_id: string
+        }
+        Returns: Json
+      }
+      engine_mark_downloaded: {
+        Args: {
+          p_delivery_version: string
+          p_evidence: Json
+          p_masv_package_id: string
+          p_order_id: string
+        }
+        Returns: Json
+      }
+      engine_stage_delivery: {
+        Args: {
+          p_delivery_version: string
+          p_manifest_checksum: string
+          p_order_id: string
+          p_order_reference: string
+          p_photo_count: number
+          p_recipient_email: string
+        }
+        Returns: Json
       }
       has_role: {
         Args: {
@@ -342,6 +516,10 @@ export type Database = {
           p_session_id: string
         }
         Returns: undefined
+      }
+      reject_order_delivery: {
+        Args: { p_admin_id: string; p_delivery_id: string; p_reason: string }
+        Returns: Json
       }
     }
     Enums: {
