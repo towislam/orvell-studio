@@ -36,6 +36,10 @@ import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/
 import { Route as AuthenticatedAdminOrdersIndexRouteImport } from './routes/_authenticated/admin/orders/index'
 import { Route as AuthenticatedAdminOrdersOrderIdRouteImport } from './routes/_authenticated/admin/orders/$orderId'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
+import { Route as ApiPublicEngineV1DeliveriesPendingApprovalRouteImport } from './routes/api/public/engine/v1/deliveries/pending-approval'
+import { Route as ApiPublicEngineV1OrdersIdDeliveriesDispatchedRouteImport } from './routes/api/public/engine/v1/orders/$id/deliveries/dispatched'
+import { Route as ApiPublicEngineV1OrdersIdDeliveriesDownloadedRouteImport } from './routes/api/public/engine/v1/orders/$id/deliveries/downloaded'
+import { Route as ApiPublicEngineV1OrdersIdDeliveriesStageRouteImport } from './routes/api/public/engine/v1/orders/$id/deliveries/stage'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -183,6 +187,30 @@ const LovableEmailTransactionalPreviewRoute =
     path: '/lovable/email/transactional/preview',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicEngineV1DeliveriesPendingApprovalRoute =
+  ApiPublicEngineV1DeliveriesPendingApprovalRouteImport.update({
+    id: '/api/public/engine/v1/deliveries/pending-approval',
+    path: '/api/public/engine/v1/deliveries/pending-approval',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicEngineV1OrdersIdDeliveriesDispatchedRoute =
+  ApiPublicEngineV1OrdersIdDeliveriesDispatchedRouteImport.update({
+    id: '/api/public/engine/v1/orders/$id/deliveries/dispatched',
+    path: '/api/public/engine/v1/orders/$id/deliveries/dispatched',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicEngineV1OrdersIdDeliveriesDownloadedRoute =
+  ApiPublicEngineV1OrdersIdDeliveriesDownloadedRouteImport.update({
+    id: '/api/public/engine/v1/orders/$id/deliveries/downloaded',
+    path: '/api/public/engine/v1/orders/$id/deliveries/downloaded',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicEngineV1OrdersIdDeliveriesStageRoute =
+  ApiPublicEngineV1OrdersIdDeliveriesStageRouteImport.update({
+    id: '/api/public/engine/v1/orders/$id/deliveries/stage',
+    path: '/api/public/engine/v1/orders/$id/deliveries/stage',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -211,6 +239,10 @@ export interface FileRoutesByFullPath {
   '/admin/orders/$orderId': typeof AuthenticatedAdminOrdersOrderIdRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/admin/orders/': typeof AuthenticatedAdminOrdersIndexRoute
+  '/api/public/engine/v1/deliveries/pending-approval': typeof ApiPublicEngineV1DeliveriesPendingApprovalRoute
+  '/api/public/engine/v1/orders/$id/deliveries/dispatched': typeof ApiPublicEngineV1OrdersIdDeliveriesDispatchedRoute
+  '/api/public/engine/v1/orders/$id/deliveries/downloaded': typeof ApiPublicEngineV1OrdersIdDeliveriesDownloadedRoute
+  '/api/public/engine/v1/orders/$id/deliveries/stage': typeof ApiPublicEngineV1OrdersIdDeliveriesStageRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -238,6 +270,10 @@ export interface FileRoutesByTo {
   '/admin/orders/$orderId': typeof AuthenticatedAdminOrdersOrderIdRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/admin/orders': typeof AuthenticatedAdminOrdersIndexRoute
+  '/api/public/engine/v1/deliveries/pending-approval': typeof ApiPublicEngineV1DeliveriesPendingApprovalRoute
+  '/api/public/engine/v1/orders/$id/deliveries/dispatched': typeof ApiPublicEngineV1OrdersIdDeliveriesDispatchedRoute
+  '/api/public/engine/v1/orders/$id/deliveries/downloaded': typeof ApiPublicEngineV1OrdersIdDeliveriesDownloadedRoute
+  '/api/public/engine/v1/orders/$id/deliveries/stage': typeof ApiPublicEngineV1OrdersIdDeliveriesStageRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -268,6 +304,10 @@ export interface FileRoutesById {
   '/_authenticated/admin/orders/$orderId': typeof AuthenticatedAdminOrdersOrderIdRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/_authenticated/admin/orders/': typeof AuthenticatedAdminOrdersIndexRoute
+  '/api/public/engine/v1/deliveries/pending-approval': typeof ApiPublicEngineV1DeliveriesPendingApprovalRoute
+  '/api/public/engine/v1/orders/$id/deliveries/dispatched': typeof ApiPublicEngineV1OrdersIdDeliveriesDispatchedRoute
+  '/api/public/engine/v1/orders/$id/deliveries/downloaded': typeof ApiPublicEngineV1OrdersIdDeliveriesDownloadedRoute
+  '/api/public/engine/v1/orders/$id/deliveries/stage': typeof ApiPublicEngineV1OrdersIdDeliveriesStageRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -298,6 +338,10 @@ export interface FileRouteTypes {
     | '/admin/orders/$orderId'
     | '/lovable/email/transactional/preview'
     | '/admin/orders/'
+    | '/api/public/engine/v1/deliveries/pending-approval'
+    | '/api/public/engine/v1/orders/$id/deliveries/dispatched'
+    | '/api/public/engine/v1/orders/$id/deliveries/downloaded'
+    | '/api/public/engine/v1/orders/$id/deliveries/stage'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -325,6 +369,10 @@ export interface FileRouteTypes {
     | '/admin/orders/$orderId'
     | '/lovable/email/transactional/preview'
     | '/admin/orders'
+    | '/api/public/engine/v1/deliveries/pending-approval'
+    | '/api/public/engine/v1/orders/$id/deliveries/dispatched'
+    | '/api/public/engine/v1/orders/$id/deliveries/downloaded'
+    | '/api/public/engine/v1/orders/$id/deliveries/stage'
   id:
     | '__root__'
     | '/'
@@ -354,6 +402,10 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/orders/$orderId'
     | '/lovable/email/transactional/preview'
     | '/_authenticated/admin/orders/'
+    | '/api/public/engine/v1/deliveries/pending-approval'
+    | '/api/public/engine/v1/orders/$id/deliveries/dispatched'
+    | '/api/public/engine/v1/orders/$id/deliveries/downloaded'
+    | '/api/public/engine/v1/orders/$id/deliveries/stage'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -370,6 +422,10 @@ export interface RootRouteChildren {
   TermsAndConditionsRoute: typeof TermsAndConditionsRoute
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
+  ApiPublicEngineV1DeliveriesPendingApprovalRoute: typeof ApiPublicEngineV1DeliveriesPendingApprovalRoute
+  ApiPublicEngineV1OrdersIdDeliveriesDispatchedRoute: typeof ApiPublicEngineV1OrdersIdDeliveriesDispatchedRoute
+  ApiPublicEngineV1OrdersIdDeliveriesDownloadedRoute: typeof ApiPublicEngineV1OrdersIdDeliveriesDownloadedRoute
+  ApiPublicEngineV1OrdersIdDeliveriesStageRoute: typeof ApiPublicEngineV1OrdersIdDeliveriesStageRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -563,6 +619,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LovableEmailTransactionalPreviewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/engine/v1/deliveries/pending-approval': {
+      id: '/api/public/engine/v1/deliveries/pending-approval'
+      path: '/api/public/engine/v1/deliveries/pending-approval'
+      fullPath: '/api/public/engine/v1/deliveries/pending-approval'
+      preLoaderRoute: typeof ApiPublicEngineV1DeliveriesPendingApprovalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/engine/v1/orders/$id/deliveries/dispatched': {
+      id: '/api/public/engine/v1/orders/$id/deliveries/dispatched'
+      path: '/api/public/engine/v1/orders/$id/deliveries/dispatched'
+      fullPath: '/api/public/engine/v1/orders/$id/deliveries/dispatched'
+      preLoaderRoute: typeof ApiPublicEngineV1OrdersIdDeliveriesDispatchedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/engine/v1/orders/$id/deliveries/downloaded': {
+      id: '/api/public/engine/v1/orders/$id/deliveries/downloaded'
+      path: '/api/public/engine/v1/orders/$id/deliveries/downloaded'
+      fullPath: '/api/public/engine/v1/orders/$id/deliveries/downloaded'
+      preLoaderRoute: typeof ApiPublicEngineV1OrdersIdDeliveriesDownloadedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/engine/v1/orders/$id/deliveries/stage': {
+      id: '/api/public/engine/v1/orders/$id/deliveries/stage'
+      path: '/api/public/engine/v1/orders/$id/deliveries/stage'
+      fullPath: '/api/public/engine/v1/orders/$id/deliveries/stage'
+      preLoaderRoute: typeof ApiPublicEngineV1OrdersIdDeliveriesStageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -630,6 +714,14 @@ const rootRouteChildren: RootRouteChildren = {
   TermsAndConditionsRoute: TermsAndConditionsRoute,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
+  ApiPublicEngineV1DeliveriesPendingApprovalRoute:
+    ApiPublicEngineV1DeliveriesPendingApprovalRoute,
+  ApiPublicEngineV1OrdersIdDeliveriesDispatchedRoute:
+    ApiPublicEngineV1OrdersIdDeliveriesDispatchedRoute,
+  ApiPublicEngineV1OrdersIdDeliveriesDownloadedRoute:
+    ApiPublicEngineV1OrdersIdDeliveriesDownloadedRoute,
+  ApiPublicEngineV1OrdersIdDeliveriesStageRoute:
+    ApiPublicEngineV1OrdersIdDeliveriesStageRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
