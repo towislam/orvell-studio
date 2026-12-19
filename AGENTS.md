@@ -60,3 +60,5 @@ use the editor.
 - Photographer accounts are created only by server code after a paid order (ensurePhotographerAccount); /account reads only own rows through RLS, so public sign-up stays off.
 - Delivery decisions go only through decideOrderDelivery (admin checked, signed server-side; rules in src/lib/delivery-decision.ts); order status follows delivery status by database trigger.
 - Automated-step emails go through src/lib/notifications.server.ts and never throw; Connections are computed in src/lib/connection-status.ts from recorded facts, never Active from configuration alone.
+
+- Upload invitations: rules in src/lib/upload-invitations.ts (pure, tested), database/email access in upload-invitations.server.ts, and every MASV call in masv.server.ts only. The personal link is stored as a hash and exists only in the customer's email; an order is marked received only through record_upload_confirmation after MASV's own package list reports "finalized", never on the browser's word, so no interrupted upload can mark an order received.
