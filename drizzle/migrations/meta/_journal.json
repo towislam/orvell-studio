@@ -64,6 +64,13 @@
       "when": 1797720506813,
       "tag": "0008_admin_settings_masv_upload_portal_url",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797721175355,
+      "tag": "0009_upload_invitations",
+      "breakpoints": true
     }
   ]
 }

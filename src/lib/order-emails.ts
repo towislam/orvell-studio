@@ -2,12 +2,11 @@ import { formatPence } from '@/lib/order-workflow';
 import { PUBLIC_SITE_ORIGIN } from '@/lib/site-url';
 
 /**
- * Rules for the order emails, free of database and email code so they can be tested.
+ * Rules for the two order emails, free of database and email code so they can be tested.
  * An email problem never throws from here: the order already exists and must not be affected.
  */
-export type OrderEmailKind = 'confirmation' | 'admin' | 'upload';
-export const orderEmailKinds: OrderEmailKind[] = ['confirmation', 'admin', 'upload'];
-const templateNames: Record<OrderEmailKind, string> = { confirmation: 'order-confirmation', admin: 'new-order-admin', upload: 'upload-instructions' };
+export type OrderEmailKind = 'confirmation' | 'admin';
+export const orderEmailKinds: OrderEmailKind[] = ['confirmation', 'admin'];
 
 export type OrderForEmail = {
   id: string;
@@ -17,15 +16,13 @@ export type OrderForEmail = {
   amountPence: number;
   currency: string;
   stylePreferences: string;
-  /** Where the customer uploads their photographs, or null while no upload link exists for this order. */
-  uploadLink: string | null;
   /** True only for an order marked paid that carries a Stripe payment reference. */
   paidThroughStripe: boolean;
   customer: { name: string; businessName: string; email: string; phone: string | null };
   sentAt: Record<OrderEmailKind, string | null>;
 };
 
-export type OrderEmailOutcome = 'sent' | 'already_sent' | 'switched_off' | 'suppressed' | 'not_eligible' | 'no_upload_link' | 'order_not_found' | 'failed';
+export type OrderEmailOutcome = 'sent' | 'already_sent' | 'switched_off' | 'suppressed' | 'not_eligible' | 'order_not_found' | 'failed';
 export type OrderEmailResult = { outcome: OrderEmailOutcome; reason?: string };
 
 export type OrderEmailDeps = {
@@ -39,7 +36,7 @@ export type OrderEmailDeps = {
 
 /** One key per order and email, so the email service discards a repeat of the same email. Holds no customer details. */
 export function orderEmailKey(kind: OrderEmailKind, orderId: string): string {
-  return `${templateNames[kind]}-${orderId}`;
+  return `${kind === 'confirmation' ? 'order-confirmation' : 'new-order-admin'}-${orderId}`;
 }
 
 export function confirmationEmailData(order: OrderForEmail) {
@@ -51,17 +48,6 @@ export function confirmationEmailData(order: OrderForEmail) {
     packageName: order.packageName,
     photographs: order.photographCount.toLocaleString('en-GB'),
     amountPaid: formatPence(order.amountPence, order.currency),
-  };
-}
-
-export function uploadEmailData(order: OrderForEmail) {
-  const name = order.customer.name && order.customer.name !== order.customer.email ? order.customer.name : undefined;
-  return {
-    ...(name ? { name } : {}),
-    orderReference: order.orderReference,
-    packageName: order.packageName,
-    photographs: order.photographCount.toLocaleString('en-GB'),
-    uploadUrl: order.uploadLink ?? '',
   };
 }
 
@@ -108,8 +94,6 @@ export async function sendOrderEmails(orderId: string, kinds: OrderEmailKind[], 
 async function sendOne(kind: OrderEmailKind, order: OrderForEmail, deps: OrderEmailDeps): Promise<OrderEmailResult> {
   if (!order.paidThroughStripe) return { outcome: 'not_eligible' };
   if (order.sentAt[kind]) return { outcome: 'already_sent' };
-  // Upload instructions without a working link would mislead the customer, so nothing is sent.
-  if (kind === 'upload' && !order.uploadLink) return { outcome: 'no_upload_link' };
   try {
     if (kind === 'admin' && !(await deps.adminNotificationsEnabled())) return { outcome: 'switched_off' };
     if ((await deps.send(kind, order)) === 'suppressed') return { outcome: 'suppressed' };

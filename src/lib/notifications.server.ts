@@ -56,6 +56,18 @@ export async function notifyDeliverySent(orderId: string): Promise<void> {
   }
 }
 
+/** MASV confirmed the customer's upload: they are told their photographs have arrived. One email per invitation. */
+export async function notifyFilesReceived(orderId: string, invitationId: string): Promise<void> {
+  try {
+    const { data } = await supabaseAdmin.from('orders').select('order_reference, project_name, photographer:photographers!inner(name, email)').eq('id', orderId).maybeSingle();
+    if (!data) return;
+    const customer = data.photographer;
+    await notify('files-received', customer.email, `files-received-${invitationId}`, { ...greeting(customer.name, customer.email), orderReference: data.order_reference, ...(data.project_name ? { projectName: data.project_name } : {}) });
+  } catch {
+    console.error('[notifications]', JSON.stringify({ template: 'files-received', order: orderId, outcome: 'lookup_failed' }));
+  }
+}
+
 /**
  * After a paid order: makes sure the photographer has a sign-in account for the checkout email and that
  * their record is connected to it. The account has no password until they set one from an emailed link.

@@ -15,7 +15,7 @@ export const getConnectionStatuses = createServerFn({ method: 'GET' })
       return count ?? 0;
     };
     const head = { count: 'exact', head: true } as const;
-    const [enquiries, paidStripeOrders, confirmationsSent, linkedPhotographers, deliveriesStaged, deliveriesDecided, deliveriesSent] = await Promise.all([
+    const [enquiries, paidStripeOrders, confirmationsSent, linkedPhotographers, deliveriesStaged, deliveriesDecided, deliveriesSent, uploadsConfirmed] = await Promise.all([
       total(supabaseAdmin.from('contact_submissions').select('id', head)),
       total(supabaseAdmin.from('orders').select('id', head).eq('payment_status', 'paid').not('stripe_payment_reference', 'is', null)),
       total(supabaseAdmin.from('orders').select('id', head).not('confirmation_email_sent_at', 'is', null)),
@@ -23,13 +23,19 @@ export const getConnectionStatuses = createServerFn({ method: 'GET' })
       total(supabaseAdmin.from('order_deliveries').select('id', head)),
       total(supabaseAdmin.from('order_deliveries').select('id', head).in('status', ['approved', 'rejected', 'dispatched', 'downloaded'])),
       total(supabaseAdmin.from('order_deliveries').select('id', head).in('status', ['dispatched', 'downloaded'])),
+      total(supabaseAdmin.from('upload_attempts').select('id', head).eq('status', 'verified')),
     ]);
     const has = (name: string) => Boolean(process.env[name]);
+    const { data: settings } = await supabaseAdmin.from('admin_settings').select('masv_upload_portal_url').maybeSingle();
+    const { portalSubdomain } = await import('@/lib/upload-invitations');
     return connectionStatuses({
       stripeConfigured: has('STRIPE_SECRET_KEY') && has('STRIPE_WEBHOOK_SECRET'),
       emailConfigured: has('LOVABLE_API_KEY'),
       signingKeyConfigured: has('DELIVERY_SIGNING_PRIVATE_KEY'),
       engineKeyConfigured: has('ENGINE_API_SECRET'),
+      uploadPortalSaved: portalSubdomain(settings?.masv_upload_portal_url) !== null,
+      masvKeyConfigured: has('MASV_API_KEY'),
+      uploadsConfirmed,
       enquiries, paidStripeOrders, confirmationsSent, linkedPhotographers, deliveriesStaged, deliveriesDecided, deliveriesSent,
     });
   });

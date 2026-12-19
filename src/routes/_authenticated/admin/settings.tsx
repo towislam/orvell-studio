@@ -1,4 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { useServerFn } from '@tanstack/react-start';
+import { useState } from 'react';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { AdminError, AdminHeading } from '@/components/admin-ui';
@@ -6,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { supabase } from '@/integrations/supabase/client';
 import { adminSettingsQuery, connectionsQuery, saveErrorMessage } from '@/lib/admin-queries';
+import { checkUploadPortal } from '@/lib/admin-upload.functions';
 import { normaliseLink } from '@/lib/order-workflow';
 
 export const Route = createFileRoute('/_authenticated/admin/settings')({
@@ -95,17 +98,34 @@ function UploadPortal() {
       if (error) throw error;
     },
     onSuccess: async (_, value) => {
-      await queryClient.invalidateQueries({ queryKey: ['admin', 'settings'], refetchType: 'all' });
+      await Promise.all([queryClient.invalidateQueries({ queryKey: ['admin', 'settings'], refetchType: 'all' }), queryClient.invalidateQueries({ queryKey: ['admin', 'connections'], refetchType: 'all' })]);
+      setChecked('');
       toast.success(value ? 'MASV upload portal address saved.' : 'MASV upload portal address removed.');
     },
     onError: (error) => toast.error(saveErrorMessage(error)),
+  });
+  const [checked, setChecked] = useState('');
+  const runCheck = useServerFn(checkUploadPortal);
+  const check = useMutation({
+    mutationFn: () => runCheck(),
+    onSuccess: (result) => {
+      if (result.status === 'no_portal') return setChecked('The saved address is not a MASV portal address. It should look like https://your-name.portal.massive.io.');
+      if (result.status === 'not_found') return setChecked('MASV does not know a portal at this address. Check the address and save it again.');
+      if (result.status === 'unreachable') return setChecked('MASV could not be reached just now. Please try again.');
+      const portal = `MASV recognises this portal${result.name ? ` as “${result.name}”` : ''}.`;
+      if (!result.apiKeySet) return setChecked(`${portal} The MASV key has not been added yet, so completed uploads cannot be confirmed and no invitations are sent.`);
+      if (!result.keyAccepted) return setChecked(`${portal} MASV did not accept the saved key for this portal; check that it belongs to the same MASV team.`);
+      if (result.unmatchedFields?.length) return setChecked(`${portal} The key works, but the portal form requires fields the website cannot fill in: ${result.unmatchedFields.join(', ')}.`);
+      setChecked(`${portal} The key works${result.formFields ? ' and the portal form can be filled in from the customer’s project information' : ''}. No upload has been tested by this check.`);
+    },
+    onError: () => setChecked('The check could not be run. Nothing was changed.'),
   });
   return (
     <section className="admin-panel" aria-labelledby="upload-portal-heading">
       <h2 id="upload-portal-heading">Customer uploads</h2>
       <p className="admin-muted">{settings.masv_upload_portal_url
-        ? 'New paid orders are emailed upload instructions with this address. An upload link saved on an order is used instead for that order.'
-        : 'No portal address is saved, so upload instructions are not sent automatically. They can still be sent from an order once that order has its own upload link.'}</p>
+        ? 'Each new paid order gets its own personal upload invitation by email. Customers upload on this website and their files go into this portal; the portal address itself is never shown to them.'
+        : 'No portal address is saved, so upload invitations are not created or emailed yet. Once it is saved and the MASV key is added, new paid orders get one automatically, and you can issue one for an existing order from its page.'}</p>
       <form
         key={settings.masv_upload_portal_url ?? ''}
         className="admin-form admin-gap"
@@ -117,8 +137,12 @@ function UploadPortal() {
         }}
       >
         <div className="form-field form-wide"><label htmlFor="masv_upload_portal_url">MASV upload portal address</label><input id="masv_upload_portal_url" name="masv_upload_portal_url" type="url" inputMode="url" placeholder="https://" maxLength={2000} defaultValue={settings.masv_upload_portal_url ?? ''} /></div>
-        <div className="form-wide"><Button type="submit" className="studio-button" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save address'}</Button></div>
+        <div className="form-wide admin-head-actions">
+          <Button type="submit" className="studio-button" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save address'}</Button>
+          <Button type="button" variant="outline" className="studio-button" disabled={check.isPending || !settings.masv_upload_portal_url} onClick={() => check.mutate()}>{check.isPending ? 'Checking…' : 'Check with MASV'}</Button>
+        </div>
       </form>
+      {checked && <p className="admin-muted admin-gap" role="status">{checked}</p>}
     </section>
   );
 }

@@ -255,11 +255,14 @@ export type Database = {
           payment_status: Database["public"]["Enums"]["payment_status"]
           photograph_count: number
           photographer_id: string
+          project_info_submitted_at: string | null
+          project_name: string | null
           stripe_payment_reference: string | null
           style_preferences: string
           updated_at: string
           upload_email_sent_at: string | null
           upload_received_at: string | null
+          wedding_date: string | null
           workflow_status: Database["public"]["Enums"]["workflow_status"]
         }
         ComputedFields: never
@@ -279,11 +282,14 @@ export type Database = {
           payment_status?: Database["public"]["Enums"]["payment_status"]
           photograph_count: number
           photographer_id: string
+          project_info_submitted_at?: string | null
+          project_name?: string | null
           stripe_payment_reference?: string | null
           style_preferences?: string
           updated_at?: string
           upload_email_sent_at?: string | null
           upload_received_at?: string | null
+          wedding_date?: string | null
           workflow_status?: Database["public"]["Enums"]["workflow_status"]
         }
         Update: {
@@ -302,11 +308,14 @@ export type Database = {
           payment_status?: Database["public"]["Enums"]["payment_status"]
           photograph_count?: number
           photographer_id?: string
+          project_info_submitted_at?: string | null
+          project_name?: string | null
           stripe_payment_reference?: string | null
           style_preferences?: string
           updated_at?: string
           upload_email_sent_at?: string | null
           upload_received_at?: string | null
+          wedding_date?: string | null
           workflow_status?: Database["public"]["Enums"]["workflow_status"]
         }
         Relationships: [
@@ -419,6 +428,173 @@ export type Database = {
           },
         ]
       }
+      upload_attempts: {
+        Row: {
+          failure_reason: string | null
+          file_count: number
+          id: string
+          invitation_id: string
+          last_checked_at: string | null
+          last_seen_at: string
+          masv_package_id: string
+          order_id: string
+          reported_at: string | null
+          started_at: string
+          status: string
+          total_bytes: number
+          verified_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          failure_reason?: string | null
+          file_count: number
+          id?: string
+          invitation_id: string
+          last_checked_at?: string | null
+          last_seen_at?: string
+          masv_package_id: string
+          order_id: string
+          reported_at?: string | null
+          started_at?: string
+          status?: string
+          total_bytes: number
+          verified_at?: string | null
+        }
+        Update: {
+          failure_reason?: string | null
+          file_count?: number
+          id?: string
+          invitation_id?: string
+          last_checked_at?: string | null
+          last_seen_at?: string
+          masv_package_id?: string
+          order_id?: string
+          reported_at?: string | null
+          started_at?: string
+          status?: string
+          total_bytes?: number
+          verified_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "upload_attempts_invitation_id_fkey"
+            columns: ["invitation_id"]
+            isOneToOne: false
+            referencedRelation: "upload_invitations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "upload_attempts_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      upload_invitation_events: {
+        Row: {
+          created_at: string
+          detail: NonNullable<Json>
+          event: string
+          id: string
+          invitation_id: string
+          order_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          detail?: NonNullable<Json>
+          event: string
+          id?: string
+          invitation_id: string
+          order_id: string
+        }
+        Update: {
+          created_at?: string
+          detail?: NonNullable<Json>
+          event?: string
+          id?: string
+          invitation_id?: string
+          order_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "upload_invitation_events_invitation_id_fkey"
+            columns: ["invitation_id"]
+            isOneToOne: false
+            referencedRelation: "upload_invitations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "upload_invitation_events_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      upload_invitations: {
+        Row: {
+          completed_at: string | null
+          completed_attempt_id: string | null
+          created_at: string
+          email_sent_at: string | null
+          expires_at: string
+          id: string
+          issued_by: string | null
+          opened_at: string | null
+          order_id: string
+          reason: string
+          revoked_at: string | null
+          status: string
+          token_hash: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string | null
+          completed_attempt_id?: string | null
+          created_at?: string
+          email_sent_at?: string | null
+          expires_at: string
+          id?: string
+          issued_by?: string | null
+          opened_at?: string | null
+          order_id: string
+          reason: string
+          revoked_at?: string | null
+          status?: string
+          token_hash: string
+          updated_at?: string
+        }
+        Update: {
+          completed_at?: string | null
+          completed_attempt_id?: string | null
+          created_at?: string
+          email_sent_at?: string | null
+          expires_at?: string
+          id?: string
+          issued_by?: string | null
+          opened_at?: string | null
+          order_id?: string
+          reason?: string
+          revoked_at?: string | null
+          status?: string
+          token_hash?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "upload_invitations_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -510,6 +686,16 @@ export type Database = {
         }
         Returns: boolean
       }
+      issue_upload_invitation: {
+        Args: {
+          p_expires_at: string
+          p_issued_by: string
+          p_order_id: string
+          p_reason: string
+          p_token_hash: string
+        }
+        Returns: string
+      }
       link_photographer_account: {
         Args: { p_photographer_id: string }
         Returns: string
@@ -526,6 +712,14 @@ export type Database = {
           p_session_id: string
         }
         Returns: undefined
+      }
+      record_upload_confirmation: {
+        Args: {
+          p_attempt_id: string
+          p_completed_at: string
+          p_outcome: string
+        }
+        Returns: string
       }
       reject_order_delivery: {
         Args: { p_admin_id: string; p_delivery_id: string; p_reason: string }

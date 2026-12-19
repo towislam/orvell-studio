@@ -118,3 +118,22 @@ export const reviewQueueQuery = () =>
   });
 
 export const connectionsQuery = () => queryOptions({ queryKey: ['admin', 'connections'], queryFn: () => getConnectionStatuses() });
+
+export type UploadInvitationRow = Pick<Tables<'upload_invitations'>, 'id' | 'status' | 'reason' | 'expires_at' | 'email_sent_at' | 'opened_at' | 'completed_at' | 'revoked_at' | 'created_at'>;
+export type UploadAttemptRow = Pick<Tables<'upload_attempts'>, 'id' | 'invitation_id' | 'masv_package_id' | 'status' | 'file_count' | 'total_bytes' | 'started_at' | 'reported_at' | 'verified_at' | 'last_checked_at' | 'failure_reason'>;
+
+/** The upload invitations of one order, newest first, with every upload started through them. */
+export const orderUploadsQuery = (orderId: string) =>
+  queryOptions({
+    queryKey: ['admin', 'uploads', orderId],
+    queryFn: async (): Promise<{ invitations: UploadInvitationRow[]; attempts: UploadAttemptRow[] }> => {
+      if (!UUID.test(orderId)) return { invitations: [], attempts: [] };
+      const [invitations, attempts] = await Promise.all([
+        supabase.from('upload_invitations').select('id, status, reason, expires_at, email_sent_at, opened_at, completed_at, revoked_at, created_at').eq('order_id', orderId).order('created_at', { ascending: false }),
+        supabase.from('upload_attempts').select('id, invitation_id, masv_package_id, status, file_count, total_bytes, started_at, reported_at, verified_at, last_checked_at, failure_reason').eq('order_id', orderId).order('started_at', { ascending: false }).limit(50),
+      ]);
+      if (invitations.error) throw invitations.error;
+      if (attempts.error) throw attempts.error;
+      return { invitations: invitations.data, attempts: attempts.data };
+    },
+  });

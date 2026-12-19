@@ -1,0 +1,208 @@
+import { useServerFn } from '@tanstack/react-start';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import type { Uploader } from '@masvio/uploader';
+import { Button } from '@/components/ui/button';
+import { Progress } from '@/components/ui/progress';
+import { keepUploadAttemptAlive, reportUploadFailed, reportUploadFinished, startUploadAttempt } from '@/lib/upload-invitation.functions';
+import { projectInfoSchema } from '@/lib/upload-invitations';
+
+type Info = { weddingDate: string; projectName: string; editingPreferences: string; specialInstructions: string };
+type Phase = 'form' | 'starting' | 'uploading' | 'paused' | 'stalled' | 'confirming' | 'received' | 'awaiting' | 'kept_aside';
+type Picked = { id: string; file: File; path: string };
+
+const MASV_API = 'https://api.massive.app';
+const refusals: Record<string, string> = {
+  invalid: 'This upload link is not valid. Please use the link in your email.',
+  expired: 'This upload link has expired. Reply to your upload instructions email for a new one.',
+  completed: 'An upload for this order has already been completed, so this link cannot be used again.',
+  revoked: 'This upload link has been replaced or cancelled. Please use the most recent email from us.',
+  upload_in_progress: 'An upload for this order is already running in another window or device. Let it finish, or close it and try again in a few minutes.',
+  awaiting_confirmation: 'Your last upload finished and is being confirmed. Please check again in a few minutes before starting another.',
+  uploads_closed: 'Uploads are not available at the moment. Please try again later.',
+  upload_unavailable: 'The upload could not be started. We have been told about it; please try again later or write to hello@orvellstudio.com.',
+};
+
+function size(bytes: number): string {
+  if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(2)} GB`;
+  if (bytes >= 1e6) return `${(bytes / 1e6).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1e3))} KB`;
+}
+
+/** The project information form and the upload itself. Files go straight from this browser to MASV. */
+export function UploadForm({ token, orderReference, info, awaitingConfirmation, onRecheck }: { token: string; orderReference: string; info: Info | null; awaitingConfirmation: boolean; onRecheck: () => void }) {
+  const start = useServerFn(startUploadAttempt);
+  const keepAlive = useServerFn(keepUploadAttemptAlive);
+  const finish = useServerFn(reportUploadFinished);
+  const fail = useServerFn(reportUploadFailed);
+
+  const [phase, setPhase] = useState<Phase>(awaitingConfirmation ? 'awaiting' : 'form');
+  const [files, setFiles] = useState<Picked[]>([]);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [progress, setProgress] = useState({ sent: 0, total: 0 });
+  const uploader = useRef<Uploader | null>(null);
+  const attempt = useRef<string | null>(null);
+  const timers = useRef<number[]>([]);
+  const busy = phase === 'starting' || phase === 'uploading' || phase === 'paused' || phase === 'stalled' || phase === 'confirming';
+  const total = files.reduce((sum, item) => sum + item.file.size, 0);
+
+  function stopTimers() {
+    for (const timer of timers.current) window.clearInterval(timer);
+    timers.current = [];
+  }
+
+  useEffect(() => {
+    if (!busy) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [busy]);
+
+  useEffect(() => () => {
+    stopTimers();
+    uploader.current?.terminate();
+  }, []);
+
+  function addFiles(event: ChangeEvent<HTMLInputElement>) {
+    const picked = Array.from(event.target.files ?? []).filter((file) => file.size > 0);
+    event.target.value = '';
+    setFiles((current) => {
+      const seen = new Set(current.map((item) => item.id));
+      const next = [...current];
+      for (const file of picked) {
+        const relative = file.webkitRelativePath ?? '';
+        const path = relative.includes('/') ? relative.slice(0, relative.lastIndexOf('/') + 1) : '';
+        const id = `${path}${file.name}:${file.size}:${file.lastModified}`;
+        if (!seen.has(id)) {
+          seen.add(id);
+          next.push({ id, file, path });
+        }
+      }
+      return next;
+    });
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const parsed = projectInfoSchema.safeParse({ weddingDate: form.get('weddingDate'), projectName: form.get('projectName'), editingPreferences: form.get('editingPreferences'), specialInstructions: form.get('specialInstructions') ?? '' });
+    if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? 'Please complete the project information.');
+    if (!files.length) return setError('Choose the photographs you want to upload.');
+    setError('');
+    setNotice('');
+    setPhase('starting');
+    try {
+      const result = await start({ data: { token, info: parsed.data, fileCount: files.length, totalBytes: total } });
+      if (!result.ok) {
+        setError(refusals[result.reason] ?? refusals['upload_unavailable'] ?? '');
+        return setPhase('form');
+      }
+      const { Uploader: MasvUploader } = await import('@masvio/uploader');
+      const instance = new MasvUploader(result.packageId, result.packageToken, MASV_API);
+      uploader.current = instance;
+      attempt.current = result.attemptId;
+      const events = MasvUploader.UploaderEvents;
+      instance.on(events.Finished, () => void confirm(result.attemptId));
+      instance.on(events.Stalled, () => { setPhase('stalled'); setNotice('The upload has stopped making progress. Check your connection, then resume or start again.'); });
+      instance.on(events.Retry, () => setNotice('The connection dropped for a moment. The upload is retrying by itself.'));
+      instance.on(events.FileUnreadable, () => setNotice('One or more files could not be read from your device. The upload cannot complete with them; start again without those files.'));
+      setProgress({ sent: 0, total });
+      setPhase('uploading');
+      timers.current.push(window.setInterval(() => {
+        const stats = instance.getPerformanceStats();
+        setProgress({ sent: stats.transferred, total: stats.total || total });
+      }, 1000));
+      timers.current.push(window.setInterval(() => void keepAlive({ data: { token, attemptId: result.attemptId } }).catch(() => undefined), 60_000));
+      await instance.addFiles(...files);
+    } catch {
+      setError(refusals['upload_unavailable'] ?? '');
+      setPhase('form');
+    }
+  }
+
+  async function confirm(attemptId: string) {
+    stopTimers();
+    setNotice('');
+    setProgress((current) => ({ sent: current.total, total: current.total }));
+    setPhase('confirming');
+    try {
+      const { status } = await finish({ data: { token, attemptId } });
+      setPhase(status === 'received' ? 'received' : status === 'kept_aside' ? 'kept_aside' : 'awaiting');
+    } catch {
+      setPhase('awaiting');
+    }
+  }
+
+  function pause() {
+    uploader.current?.pause();
+    setPhase('paused');
+  }
+
+  function resume() {
+    setNotice('');
+    uploader.current?.start();
+    setPhase('uploading');
+  }
+
+  async function startAgain() {
+    stopTimers();
+    uploader.current?.cancel();
+    uploader.current?.terminate();
+    uploader.current = null;
+    const attemptId = attempt.current;
+    attempt.current = null;
+    setPhase('form');
+    setNotice('That upload was stopped. Nothing was marked as received; you can start again whenever you are ready.');
+    if (attemptId) await fail({ data: { token, attemptId, reason: 'cancelled' } }).catch(() => undefined);
+  }
+
+  if (phase === 'received') {
+    return <div className="form-success" role="status"><h2>We have received your photographs.</h2><p className="section-copy">Your upload for order {orderReference} is complete and has been confirmed. We have sent you an email to confirm it. You can close this page.</p></div>;
+  }
+  if (phase === 'kept_aside') {
+    return <div className="form-success" role="status"><h2>Your upload finished.</h2><p className="section-copy">It arrived outside this link’s allowance, so we will review it and write to you about order {orderReference}. You do not need to upload again.</p></div>;
+  }
+  if (phase === 'awaiting') {
+    return (
+      <div className="form-success" role="status">
+        <h2>Your upload finished and is being confirmed.</h2>
+        <p className="section-copy">We are waiting for confirmation that every file for order {orderReference} arrived. This usually takes a few minutes. You will receive an email once it is confirmed, and you can check again here.</p>
+        <Button type="button" variant="outline" className="studio-button mt-6" onClick={onRecheck}>Check Again</Button>
+      </div>
+    );
+  }
+
+  const percent = progress.total > 0 ? Math.min(100, Math.floor((progress.sent / progress.total) * 100)) : 0;
+  return (
+    <form className="contact-form" onSubmit={handleSubmit} noValidate>
+      <fieldset disabled={busy} className="contents">
+        <div className="form-field"><label htmlFor="weddingDate">Wedding date</label><input id="weddingDate" name="weddingDate" type="date" required defaultValue={info?.weddingDate ?? ''} /></div>
+        <div className="form-field"><label htmlFor="projectName">Project name</label><input id="projectName" name="projectName" maxLength={120} required placeholder="For example, the couple’s names" defaultValue={info?.projectName ?? ''} /></div>
+        <div className="form-field form-wide"><label htmlFor="editingPreferences">Editing preferences</label><textarea id="editingPreferences" name="editingPreferences" maxLength={5000} required defaultValue={info?.editingPreferences ?? ''} /></div>
+        <div className="form-field form-wide"><label htmlFor="specialInstructions">Special editing instructions (optional)</label><textarea id="specialInstructions" name="specialInstructions" maxLength={5000} defaultValue={info?.specialInstructions ?? ''} /></div>
+        <div className="form-field"><label htmlFor="uploadFiles">Add photographs</label><input id="uploadFiles" type="file" multiple onChange={addFiles} /></div>
+        <div className="form-field"><label htmlFor="uploadFolder">Or add a whole folder</label><input id="uploadFolder" type="file" multiple onChange={addFiles} {...{ webkitdirectory: '' }} /></div>
+      </fieldset>
+      <div className="form-wide">
+        {files.length > 0
+          ? <p className="section-copy">{files.length.toLocaleString('en-GB')} {files.length === 1 ? 'file' : 'files'} selected, {size(total)} in total.{!busy && <> <button type="button" className="underline" onClick={() => setFiles([])}>Clear selection</button></>}</p>
+          : <p className="privacy-note">Your photographs are sent directly from this device to MASV, our secure file transfer service. Order {orderReference} is attached automatically. Please keep your own backup copies.</p>}
+      </div>
+      {busy && phase !== 'starting' && (
+        <div className="form-wide" role="status" aria-live="polite">
+          <Progress value={percent} aria-label="Upload progress" />
+          <p className="section-copy mt-3">{phase === 'confirming' ? 'Upload finished. Confirming that every file arrived…' : phase === 'paused' ? `Paused at ${percent}%.` : `${percent}% uploaded (${size(progress.sent)} of ${size(progress.total)}). Please keep this page open.`}</p>
+        </div>
+      )}
+      {notice && <p className="form-wide section-copy" role="status">{notice}</p>}
+      {error && <p className="form-wide text-sm text-destructive" role="alert">{error}</p>}
+      <div className="form-wide flex flex-wrap gap-3">
+        {!busy && <Button type="submit" className="studio-button">Start Upload</Button>}
+        {phase === 'starting' && <Button type="button" className="studio-button" disabled>Preparing…</Button>}
+        {phase === 'uploading' && <Button type="button" variant="outline" className="studio-button" onClick={pause}>Pause</Button>}
+        {(phase === 'paused' || phase === 'stalled') && <Button type="button" className="studio-button" onClick={resume}>Resume</Button>}
+        {(phase === 'uploading' || phase === 'paused' || phase === 'stalled') && <Button type="button" variant="outline" className="studio-button" onClick={() => void startAgain()}>Stop and Start Again</Button>}
+      </div>
+    </form>
+  );
+}

@@ -22,6 +22,7 @@
     "@hookform/resolvers": "^5.2.2",
     "@lovable.dev/email-js": "0.17.0",
     "@lovable.dev/webhooks-js": "0.0.3",
+    "@masvio/uploader": "^2.2.7",
     "@noble/curves": "^2.5.0",
     "@radix-ui/react-accordion": "^1.2.12",
     "@radix-ui/react-alert-dialog": "^1.1.15",

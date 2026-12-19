@@ -17,6 +17,9 @@ export type ConnectionFacts = {
   deliveriesStaged: number;
   deliveriesDecided: number;
   deliveriesSent: number;
+  uploadPortalSaved: boolean;
+  masvKeyConfigured: boolean;
+  uploadsConfirmed: number;
 };
 
 /** Set to true only once the website speaks the engine's own request format and its shared tests pass. */
@@ -52,10 +55,20 @@ export function connectionStatuses(facts: ConnectionFacts, engineContractMatched
     },
     { name: 'Mac mini production engine', ...engine },
     {
-      name: 'MASV file transfers',
+      name: 'MASV customer uploads',
+      ...(facts.uploadsConfirmed > 0
+        ? { state: 'Active' as const, detail: 'MASV has confirmed completed customer uploads made through personal invitations.' }
+        : !facts.uploadPortalSaved
+          ? { state: 'Pending' as const, detail: 'The upload invitations are built, but no MASV portal address is saved in Settings, so none are sent.' }
+          : !facts.masvKeyConfigured
+            ? { state: 'Pending' as const, detail: 'The MASV key is missing, so completed uploads cannot be confirmed and no invitations are sent.' }
+            : { state: 'Ready' as const, detail: 'Portal address and key are set; MASV has not confirmed a customer upload yet.' }),
+    },
+    {
+      name: 'MASV deliveries',
       ...(facts.deliveriesSent > 0
-        ? { state: 'Active' as const, detail: 'The engine has reported deliveries sent through MASV. Incoming uploads are still linked by hand.' }
-        : { state: 'Pending' as const, detail: 'MASV is not connected to the website. Upload links are pasted into orders by hand, and no delivery has been reported as sent.' }),
+        ? { state: 'Active' as const, detail: 'The production engine has reported deliveries sent through MASV.' }
+        : { state: 'Pending' as const, detail: 'No delivery has been reported as sent; this depends on the Mac mini production engine.' }),
     },
   ];
 }

@@ -1,6 +1,7 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { alertOwner, ensurePhotographerAccount } from '@/lib/notifications.server';
 import { sendOrderEmailsFor } from '@/lib/order-emails.server';
+import { issueInvitationForOrder } from '@/lib/upload-invitations.server';
 import { processCheckoutSession, safeErrorText, type ProcessDeps, type WebhookDeps } from '@/lib/stripe-webhook';
 
 async function stripeGet(path: string, key: string, what: string): Promise<unknown | null> {
@@ -50,8 +51,9 @@ function createProcessDeps(): ProcessDeps {
       return typeof data === 'string' ? { id: data } : null;
     },
     async onOrderCreated(orderId) {
-      await sendOrderEmailsFor(orderId, ['confirmation', 'admin', 'upload'], 'order_created');
+      await sendOrderEmailsFor(orderId, ['confirmation', 'admin'], 'order_created');
       await ensurePhotographerAccount(orderId);
+      await issueInvitationForOrder(orderId, 'order_created', null);
     },
     async recordPaidException(exception) {
       const { error } = await supabaseAdmin.rpc('record_stripe_payment_exception', {
