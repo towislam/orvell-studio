@@ -285,7 +285,9 @@ export async function reportFinished(token: unknown, attemptId: string): Promise
   const loaded = await loadByToken(token);
   if (!loaded || !loaded.attempts.some((attempt) => attempt.id === attemptId)) return { status: 'invalid' };
   const { invitation } = loaded;
-  const { data } = await supabaseAdmin.from('upload_attempts').update({ status: 'reported', reported_at: new Date().toISOString() }).eq('id', attemptId).eq('status', 'started').select('id');
+  // An upload set aside for a newer one can still finish in its own window (a laptop that slept and woke),
+  // so its "finished" message is checked with MASV like any other instead of being ignored.
+  const { data } = await supabaseAdmin.from('upload_attempts').update({ status: 'reported', reported_at: new Date().toISOString() }).eq('id', attemptId).eq('invitation_id', invitation.id).in('status', ['started', 'abandoned']).select('id');
   if (data?.length) await recordEvent(invitation.id, invitation.order_id, 'upload_reported', { attempt: attemptId });
   for (let tries = 0; tries < 3; tries += 1) {
     try {

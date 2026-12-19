@@ -66,6 +66,7 @@ export function UploadForm({ token, orderReference, info, awaitingConfirmation, 
   function addFiles(event: ChangeEvent<HTMLInputElement>) {
     const picked = Array.from(event.target.files ?? []).filter((file) => file.size > 0);
     event.target.value = '';
+    if (picked.length) setError('');
     setFiles((current) => {
       const seen = new Set(current.map((item) => item.id));
       const next = [...current];
