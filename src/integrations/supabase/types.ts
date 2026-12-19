@@ -17,17 +17,20 @@ export type Database = {
       admin_settings: {
         Row: {
           id: boolean
+          masv_upload_portal_url: string | null
           new_order_emails_enabled: boolean
           updated_at: string
         }
         ComputedFields: never
         Insert: {
           id?: boolean
+          masv_upload_portal_url?: string | null
           new_order_emails_enabled?: boolean
           updated_at?: string
         }
         Update: {
           id?: boolean
+          masv_upload_portal_url?: string | null
           new_order_emails_enabled?: boolean
           updated_at?: string
         }
@@ -255,6 +258,7 @@ export type Database = {
           stripe_payment_reference: string | null
           style_preferences: string
           updated_at: string
+          upload_email_sent_at: string | null
           upload_received_at: string | null
           workflow_status: Database["public"]["Enums"]["workflow_status"]
         }
@@ -278,6 +282,7 @@ export type Database = {
           stripe_payment_reference?: string | null
           style_preferences?: string
           updated_at?: string
+          upload_email_sent_at?: string | null
           upload_received_at?: string | null
           workflow_status?: Database["public"]["Enums"]["workflow_status"]
         }
@@ -300,6 +305,7 @@ export type Database = {
           stripe_payment_reference?: string | null
           style_preferences?: string
           updated_at?: string
+          upload_email_sent_at?: string | null
           upload_received_at?: string | null
           workflow_status?: Database["public"]["Enums"]["workflow_status"]
         }

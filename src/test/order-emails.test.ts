@@ -13,9 +13,10 @@ function setup(overrides: Partial<OrderForEmail> = {}) {
     amountPence: 32000,
     currency: 'gbp',
     stylePreferences: '',
+    uploadLink: null,
     paidThroughStripe: true,
     customer: { name: 'Emma Clarke', businessName: 'Emma Clarke Photography', email: 'emma@example.com', phone: null },
-    sentAt: { confirmation: null, admin: null },
+    sentAt: { confirmation: null, admin: null, upload: null },
     ...overrides,
   };
   const state = { adminEnabled: true, sendFailures: 0, markFailures: 0, suppressed: false, errorCode: 'domain_not_verified' };

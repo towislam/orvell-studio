@@ -132,6 +132,7 @@ function OrderSummary({ order }: { order: OrderRow }) {
 const emailRows = [
   { kind: 'confirmation', label: 'Customer confirmation', column: 'confirmation_email_sent_at' },
   { kind: 'admin', label: 'Admin notification', column: 'admin_email_sent_at' },
+  { kind: 'upload', label: 'Customer upload instructions', column: 'upload_email_sent_at' },
 ] as const;
 
 const resendMessages: Record<string, string> = {
@@ -140,6 +141,7 @@ const resendMessages: Record<string, string> = {
   switched_off: 'New order notifications are switched off in Settings.',
   suppressed: 'This address can no longer be emailed (it bounced, reported spam or unsubscribed).',
   not_eligible: 'Order emails are only sent for paid Stripe orders.',
+  no_upload_link: 'Add and save the MASV upload link for this order first, then send the upload instructions.',
   order_not_found: 'This order could not be found.',
 };
 
@@ -147,7 +149,7 @@ function OrderEmails({ order }: { order: OrderRow }) {
   const queryClient = useQueryClient();
   const resend = useServerFn(resendOrderEmail);
   const send = useMutation({
-    mutationFn: (kind: 'confirmation' | 'admin') => resend({ data: { orderId: order.id, kind } }),
+    mutationFn: (kind: (typeof emailRows)[number]['kind']) => resend({ data: { orderId: order.id, kind } }),
     onSuccess: async (result) => {
       await queryClient.invalidateQueries({ queryKey: ['admin', 'orders'], refetchType: 'all' });
       const message = resendMessages[result.outcome];
@@ -169,7 +171,7 @@ function OrderEmails({ order }: { order: OrderRow }) {
             return (
               <li key={row.kind}>
                 <div><p className="admin-pending-title">{row.label}</p><p className="admin-muted">{sentAt ? `Sent ${formatDate(sentAt, true)}` : 'Not sent'}</p></div>
-                {sentAt ? <span className="admin-badge" data-tone="done">Sent</span> : <Button type="button" variant="outline" className="studio-button" disabled={send.isPending} onClick={() => send.mutate(row.kind)}>{send.isPending && send.variables === row.kind ? 'Sending…' : 'Send again'}</Button>}
+                {sentAt ? <span className="admin-badge" data-tone="done">Sent</span> : <Button type="button" variant="outline" className="studio-button" disabled={send.isPending} onClick={() => send.mutate(row.kind)}>{send.isPending && send.variables === row.kind ? 'Sending…' : row.kind === 'upload' ? 'Send' : 'Send again'}</Button>}
               </li>
             );
           })}

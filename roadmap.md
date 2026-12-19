@@ -22,3 +22,5 @@
 - [ ] Photographer accounts: automatic account after first paid order and a private orders page are built; not yet seen with a real photographer sign-in. Unpublished; four new emails (ready for QC, delivery sent, account ready, alert) wait on the owner's wording review.
 - [ ] Mac mini engine link: waits on the engine's website_contract.json and website.py (never received) and on the engine's shared key being added; the website still speaks its earlier request format.
 - [ ] MASV: waits on the owner's MASV details (portal, API access, notification access from MASV support) and approval of the upload-invitation plan.
+- [x] Email review (19 December 2026): customer upload instructions email added, every trigger checked, branded sign-in emails set up. Unpublished; wordings wait on the owner's review.
+- [ ] Upload instructions email: built and held back. Waits on the owner saving the MASV portal address in admin Settings (or a link on the order). "Files received" and "Production started" customer emails wait on MASV and the Mac mini link.

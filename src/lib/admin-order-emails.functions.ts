@@ -3,8 +3,8 @@ import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 
 // Sending an order email again needs server-only access, so the caller's own admin role is checked first.
-// The browser only names an order and which of the two fixed emails; it never supplies a recipient or content.
-const input = z.object({ orderId: z.string().uuid(), kind: z.enum(['confirmation', 'admin']) });
+// The browser only names an order and which of the fixed order emails; it never supplies a recipient or content.
+const input = z.object({ orderId: z.string().uuid(), kind: z.enum(['confirmation', 'admin', 'upload']) });
 
 export const resendOrderEmail = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])

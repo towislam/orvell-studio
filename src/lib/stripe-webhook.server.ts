@@ -50,7 +50,7 @@ function createProcessDeps(): ProcessDeps {
       return typeof data === 'string' ? { id: data } : null;
     },
     async onOrderCreated(orderId) {
-      await sendOrderEmailsFor(orderId, ['confirmation', 'admin'], 'order_created');
+      await sendOrderEmailsFor(orderId, ['confirmation', 'admin', 'upload'], 'order_created');
       await ensurePhotographerAccount(orderId);
     },
     async recordPaidException(exception) {

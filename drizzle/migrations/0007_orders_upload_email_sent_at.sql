@@ -1,0 +1,1 @@
+ALTER TABLE public.orders ADD COLUMN upload_email_sent_at timestamptz;

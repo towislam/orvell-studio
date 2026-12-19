@@ -50,6 +50,20 @@
       "when": 1797719492286,
       "tag": "0006_delivery_status_tracking_and_photographer_account_link",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797720382736,
+      "tag": "0007_orders_upload_email_sent_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797720506813,
+      "tag": "0008_admin_settings_masv_upload_portal_url",
+      "breakpoints": true
     }
   ]
 }

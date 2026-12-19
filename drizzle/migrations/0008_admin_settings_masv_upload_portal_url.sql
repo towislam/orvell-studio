@@ -1,0 +1,1 @@
+ALTER TABLE public.admin_settings ADD COLUMN masv_upload_portal_url text CHECK (masv_upload_portal_url IS NULL OR masv_upload_portal_url ~ '^https://[^[:space:]]+$');
