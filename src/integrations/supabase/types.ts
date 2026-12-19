@@ -115,8 +115,26 @@ export type Database = {
           },
         ]
       }
+      engine_request_nonces: {
+        Row: {
+          nonce: string
+          seen_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          nonce: string
+          seen_at?: string
+        }
+        Update: {
+          nonce?: string
+          seen_at?: string
+        }
+        Relationships: []
+      }
       order_deliveries: {
         Row: {
+          approval_expires_at: string | null
+          approval_kid: string | null
           approval_nonce: string | null
           approval_payload: string | null
           approval_signature: string | null
@@ -126,6 +144,7 @@ export type Database = {
           delivery_version: string
           dispatched_at: string | null
           downloaded_at: string | null
+          engine_outcomes: NonNullable<Json>
           id: string
           manifest_checksum: string
           masv_download_event: Json | null
@@ -133,10 +152,15 @@ export type Database = {
           masv_transfer_id: string | null
           order_id: string
           photo_count: number
+          qc: Json | null
           recipient_email: string
           rejected_at: string | null
           rejected_by: string | null
+          rejection_kid: string | null
+          rejection_nonce: string | null
+          rejection_payload: string | null
           rejection_reason: string | null
+          rejection_signature: string | null
           staged_at: string
           status: string
           superseded_at: string | null
@@ -144,6 +168,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          approval_expires_at?: string | null
+          approval_kid?: string | null
           approval_nonce?: string | null
           approval_payload?: string | null
           approval_signature?: string | null
@@ -153,6 +179,7 @@ export type Database = {
           delivery_version: string
           dispatched_at?: string | null
           downloaded_at?: string | null
+          engine_outcomes?: NonNullable<Json>
           id?: string
           manifest_checksum: string
           masv_download_event?: Json | null
@@ -160,16 +187,23 @@ export type Database = {
           masv_transfer_id?: string | null
           order_id: string
           photo_count: number
+          qc?: Json | null
           recipient_email: string
           rejected_at?: string | null
           rejected_by?: string | null
+          rejection_kid?: string | null
+          rejection_nonce?: string | null
+          rejection_payload?: string | null
           rejection_reason?: string | null
+          rejection_signature?: string | null
           staged_at?: string
           status?: string
           superseded_at?: string | null
           updated_at?: string
         }
         Update: {
+          approval_expires_at?: string | null
+          approval_kid?: string | null
           approval_nonce?: string | null
           approval_payload?: string | null
           approval_signature?: string | null
@@ -179,6 +213,7 @@ export type Database = {
           delivery_version?: string
           dispatched_at?: string | null
           downloaded_at?: string | null
+          engine_outcomes?: NonNullable<Json>
           id?: string
           manifest_checksum?: string
           masv_download_event?: Json | null
@@ -186,10 +221,15 @@ export type Database = {
           masv_transfer_id?: string | null
           order_id?: string
           photo_count?: number
+          qc?: Json | null
           recipient_email?: string
           rejected_at?: string | null
           rejected_by?: string | null
+          rejection_kid?: string | null
+          rejection_nonce?: string | null
+          rejection_payload?: string | null
           rejection_reason?: string | null
+          rejection_signature?: string | null
           staged_at?: string
           status?: string
           superseded_at?: string | null
@@ -627,6 +667,8 @@ export type Database = {
           p_admin_id: string
           p_approved_at: string
           p_delivery_id: string
+          p_expires_at: string
+          p_kid: string
           p_nonce: string
           p_payload: string
           p_signature: string
@@ -648,6 +690,7 @@ export type Database = {
         }
         Returns: string
       }
+      engine_claim_nonce: { Args: { p_nonce: string }; Returns: boolean }
       engine_mark_dispatched: {
         Args: {
           p_delivery_version: string
@@ -668,6 +711,28 @@ export type Database = {
         }
         Returns: Json
       }
+      engine_order_changes: {
+        Args: {
+          p_after_changed_at: string
+          p_after_order_id: string
+          p_limit: number
+        }
+        Returns: Json
+      }
+      engine_pending_decisions: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      engine_record_decision_outcome: {
+        Args: {
+          p_delivery_version: string
+          p_nonce: string
+          p_order_id: string
+          p_outcome: string
+          p_reason: string
+        }
+        Returns: Json
+      }
       engine_stage_delivery: {
         Args: {
           p_delivery_version: string
@@ -675,6 +740,7 @@ export type Database = {
           p_order_id: string
           p_order_reference: string
           p_photo_count: number
+          p_qc: Json
           p_recipient_email: string
         }
         Returns: Json
@@ -722,7 +788,16 @@ export type Database = {
         Returns: string
       }
       reject_order_delivery: {
-        Args: { p_admin_id: string; p_delivery_id: string; p_reason: string }
+        Args: {
+          p_admin_id: string
+          p_delivery_id: string
+          p_kid: string
+          p_nonce: string
+          p_payload: string
+          p_reason: string
+          p_rejected_at: string
+          p_signature: string
+        }
         Returns: Json
       }
     }

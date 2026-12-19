@@ -2,7 +2,7 @@ import { queryOptions } from '@tanstack/react-query';
 import { notFound } from '@tanstack/react-router';
 import { supabase } from '@/integrations/supabase/client';
 import type { Tables } from '@/integrations/supabase/types';
-import { getConnectionStatuses } from './admin-connections.functions';
+import { getConnectionStatuses, getEngineApprovalKey } from './admin-connections.functions';
 import { listEnquiries } from './admin-messages.functions';
 
 // Every read here runs as the signed-in user, so the database's own access rules decide what comes back.
@@ -118,6 +118,7 @@ export const reviewQueueQuery = () =>
   });
 
 export const connectionsQuery = () => queryOptions({ queryKey: ['admin', 'connections'], queryFn: () => getConnectionStatuses() });
+export const engineApprovalKeyQuery = () => queryOptions({ queryKey: ['admin', 'engine-approval-key'], queryFn: () => getEngineApprovalKey() });
 
 export type UploadInvitationRow = Pick<Tables<'upload_invitations'>, 'id' | 'status' | 'reason' | 'expires_at' | 'email_sent_at' | 'opened_at' | 'completed_at' | 'revoked_at' | 'created_at'>;
 export type UploadAttemptRow = Pick<Tables<'upload_attempts'>, 'id' | 'invitation_id' | 'masv_package_id' | 'status' | 'file_count' | 'total_bytes' | 'started_at' | 'reported_at' | 'verified_at' | 'last_checked_at' | 'failure_reason'>;

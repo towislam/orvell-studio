@@ -71,6 +71,13 @@
       "when": 1797721175355,
       "tag": "0009_upload_invitations",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797724144099,
+      "tag": "0010_engine_contract_v1",
+      "breakpoints": true
     }
   ]
 }

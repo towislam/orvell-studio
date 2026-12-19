@@ -1,0 +1,55 @@
+{
+  "_comment": "Shared ORVELL engine <-> website contract vectors. All keys here are PUBLIC TEST VALUES, never used anywhere real. The website's implementation must reproduce every 'expected' value byte for byte.",
+  "request_signature": {
+    "key_utf8": "orvell-test-vector-request-key-0123456789abcdef",
+    "method": "POST",
+    "path": "/api/public/engine/v1/orders/changes",
+    "timestamp": "1797600000",
+    "nonce": "eng_00112233445566778899aabbccddeeff",
+    "body_utf8": "{\"after\":null,\"bootstrap\":false,\"limit\":100}",
+    "canonical": "v1\nPOST\n/api/public/engine/v1/orders/changes\n1797600000\neng_00112233445566778899aabbccddeeff\ndc65c6cceba3d5174fc6d938397f72ecdffa1b540468c4ebb0caa352d25da600",
+    "expected_header": "v1=3c7be5346f71852ffd4721448ec150db084bd89d5035866b7368a182e0f5f326"
+  },
+  "response_signature": {
+    "key_utf8": "orvell-test-vector-request-key-0123456789abcdef",
+    "status": 200,
+    "path": "/api/public/engine/v1/orders/changes",
+    "request_nonce": "eng_00112233445566778899aabbccddeeff",
+    "body_utf8": "{\"as_of\":\"2026-12-18T12:00:00.000Z\",\"more\":false,\"next\":null,\"orders\":[]}",
+    "canonical": "v1-response\n200\n/api/public/engine/v1/orders/changes\neng_00112233445566778899aabbccddeeff\n5bc1f8d484787c5b5e7114546cd80a732d20fb3e4a37c21d91159a1d737d4c97",
+    "expected_header": "v1=8cda418142daa4ed9e61efa8f003ad1b0bc6cd64d4cacd52139e193563a8a261"
+  },
+  "idempotency_key": {
+    "namespace": "6f1c7a52-3c1e-4c38-9f1e-6b0d0f0e7a11",
+    "report_key": "ORV-2026-7302:v1:staged",
+    "body_utf8": "{\"delivery_version\":\"1\",\"manifest_checksum\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"order_reference\":\"ORV-2026-7302\",\"photo_count\":300,\"qc\":{\"result\":\"PASS\",\"warnings\":0},\"recipient_email\":\"vector@example.invalid\"}",
+    "name": "report_key + '\\n' + sha256hex(body)",
+    "expected": "3312e924-da8f-5c84-b43b-15fcdc47e26b"
+  },
+  "approval": {
+    "ed25519_seed_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "public_key_b64": "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg=",
+    "expected_kid": "web-56475aa75463",
+    "payload": {
+      "type": "orvell.delivery.decision",
+      "decision": "approved",
+      "nonce": "5b0f8a52-9d1e-4c33-8f7a-1d2e3f405162",
+      "order_id": "0f4f1c2e-7302-4a6b-9c1d-000000007302",
+      "order_reference": "ORV-2026-7302",
+      "delivery_version": 1,
+      "manifest_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "photo_count": 300,
+      "recipient_email": "vector@example.invalid",
+      "issued_at": "2026-12-18T12:00:00.000Z",
+      "expires_at": "2026-12-21T12:00:00.000Z",
+      "actor": "admin:6c1d1b8e-2f0a-4b44-9d55-3e2a1c0b9f71"
+    },
+    "expected_canonical_utf8": "{\"actor\":\"admin:6c1d1b8e-2f0a-4b44-9d55-3e2a1c0b9f71\",\"decision\":\"approved\",\"delivery_version\":1,\"expires_at\":\"2026-12-21T12:00:00.000Z\",\"issued_at\":\"2026-12-18T12:00:00.000Z\",\"manifest_sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"nonce\":\"5b0f8a52-9d1e-4c33-8f7a-1d2e3f405162\",\"order_id\":\"0f4f1c2e-7302-4a6b-9c1d-000000007302\",\"order_reference\":\"ORV-2026-7302\",\"photo_count\":300,\"recipient_email\":\"vector@example.invalid\",\"type\":\"orvell.delivery.decision\"}",
+    "expected_envelope": {
+      "format": "orvell-approval/1",
+      "kid": "web-56475aa75463",
+      "payload": "eyJhY3RvciI6ImFkbWluOjZjMWQxYjhlLTJmMGEtNGI0NC05ZDU1LTNlMmExYzBiOWY3MSIsImRlY2lzaW9uIjoiYXBwcm92ZWQiLCJkZWxpdmVyeV92ZXJzaW9uIjoxLCJleHBpcmVzX2F0IjoiMjAyNi0xMi0yMVQxMjowMDowMC4wMDBaIiwiaXNzdWVkX2F0IjoiMjAyNi0xMi0xOFQxMjowMDowMC4wMDBaIiwibWFuaWZlc3Rfc2hhMjU2IjoiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSIsIm5vbmNlIjoiNWIwZjhhNTItOWQxZS00YzMzLThmN2EtMWQyZTNmNDA1MTYyIiwib3JkZXJfaWQiOiIwZjRmMWMyZS03MzAyLTRhNmItOWMxZC0wMDAwMDAwMDczMDIiLCJvcmRlcl9yZWZlcmVuY2UiOiJPUlYtMjAyNi03MzAyIiwicGhvdG9fY291bnQiOjMwMCwicmVjaXBpZW50X2VtYWlsIjoidmVjdG9yQGV4YW1wbGUuaW52YWxpZCIsInR5cGUiOiJvcnZlbGwuZGVsaXZlcnkuZGVjaXNpb24ifQ",
+      "signature": "5dBw-AKiGBHhkAYs_SgguKs2RSLkzVvLOLvBYfjgKF50MGnoA9H-0llAnvK0FmIzYjqUtmz9bDrAhNdABb4KBQ"
+    }
+  }
+}

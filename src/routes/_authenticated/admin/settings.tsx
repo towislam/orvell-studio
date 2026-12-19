@@ -7,13 +7,13 @@ import { AdminError, AdminHeading } from '@/components/admin-ui';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { supabase } from '@/integrations/supabase/client';
-import { adminSettingsQuery, connectionsQuery, saveErrorMessage } from '@/lib/admin-queries';
+import { adminSettingsQuery, connectionsQuery, engineApprovalKeyQuery, saveErrorMessage } from '@/lib/admin-queries';
 import { checkUploadPortal } from '@/lib/admin-upload.functions';
 import { normaliseLink } from '@/lib/order-workflow';
 
 export const Route = createFileRoute('/_authenticated/admin/settings')({
   loader: async ({ context }) => {
-    await Promise.all([context.queryClient.ensureQueryData(adminSettingsQuery()), context.queryClient.ensureQueryData(connectionsQuery())]);
+    await Promise.all([context.queryClient.ensureQueryData(adminSettingsQuery()), context.queryClient.ensureQueryData(connectionsQuery()), context.queryClient.ensureQueryData(engineApprovalKeyQuery())]);
   },
   errorComponent: AdminError,
   head: () => ({ meta: [{ title: 'Settings | ORVELL Admin' }, { name: 'robots', content: 'noindex, nofollow' }] }),
@@ -25,6 +25,7 @@ const stateTone = { Active: 'done', Ready: 'progress', Pending: 'wait' } as cons
 function Settings() {
   const { user } = Route.useRouteContext();
   const { data: connections } = useSuspenseQuery(connectionsQuery());
+  const { data: approvalKey } = useSuspenseQuery(engineApprovalKeyQuery());
   return (
     <>
       <AdminHeading eyebrow="Workspace" title="Settings" />
@@ -56,6 +57,16 @@ function Settings() {
               <li key={item.name}><div><p className="admin-pending-title">{item.name}</p><p className="admin-muted">{item.detail}</p></div><span className="admin-badge" data-tone={stateTone[item.state]}>{item.state}</span></li>
             ))}
           </ul>
+        </section>
+        <section className="admin-panel" aria-labelledby="engine-key-heading">
+          <h2 id="engine-key-heading">Production engine approval key</h2>
+          <p className="admin-muted">The Mac mini uses these two values to check that an approval or rejection really came from you. They are safe to copy: they can only check a decision, never make one. Enter them in the engine’s setting “website.approval_public_keys”.</p>
+          {approvalKey ? (
+            <dl className="admin-facts admin-gap">
+              <div><dt>Key name (kid)</dt><dd className="break-all font-mono">{approvalKey.kid}</dd></div>
+              <div><dt>Public key</dt><dd className="break-all font-mono">{approvalKey.publicKeyB64}</dd></div>
+            </dl>
+          ) : <p className="admin-muted admin-gap">The approval signing key is missing, so no public key can be shown.</p>}
         </section>
       </div>
     </>

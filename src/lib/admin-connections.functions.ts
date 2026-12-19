@@ -39,3 +39,16 @@ export const getConnectionStatuses = createServerFn({ method: 'GET' })
       enquiries, paidStripeOrders, confirmationsSent, linkedPhotographers, deliveriesStaged, deliveriesDecided, deliveriesSent,
     });
   });
+
+// The public half of the approval signing key, for the engine's "website.approval_public_keys" setting.
+// It is not secret: it can only check a decision, never make one. Administrators only.
+export const getEngineApprovalKey = createServerFn({ method: 'GET' })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data: isAdmin, error } = await context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'admin' });
+    if (error || isAdmin !== true) throw new Error('Forbidden');
+    const secret = process.env['DELIVERY_SIGNING_PRIVATE_KEY'];
+    if (!secret) return null;
+    const { approvalKeyInfo, seedFromSecret } = await import('@/lib/delivery-approval');
+    return approvalKeyInfo(await seedFromSecret(secret));
+  });

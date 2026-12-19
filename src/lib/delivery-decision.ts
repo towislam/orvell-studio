@@ -1,7 +1,8 @@
-import { buildApprovalPayload } from '@/lib/delivery-approval';
+import { DECISION_TYPE, DECISION_VALID_HOURS, type DecisionEnvelope, type DecisionPayload } from '@/lib/delivery-approval';
 
 // The owner's decision on a finished delivery. Pure: the database and the signing key are supplied by the
-// caller so the rules can be tested. Only an approval is ever signed, and only for a version still waiting.
+// caller so the rules can be tested. Approvals and rejections are both signed, in the same envelope, and
+// only the owner's own action ever produces one.
 
 export type DecisionDelivery = {
   id: string;
@@ -19,42 +20,55 @@ export type DecisionDelivery = {
 
 export type DecisionOutcome = 'approved' | 'rejected' | 'not_found' | 'not_staged' | 'not_active' | 'recipient_changed' | 'signing_unavailable' | 'failed';
 export type DecisionResult = { outcome: DecisionOutcome };
+export type SignedDecision = { deliveryId: string; adminId: string; nonce: string; issuedAt: string; expiresAt: string; envelope: DecisionEnvelope };
 
 export type DecisionDeps = {
   load: (deliveryId: string) => Promise<DecisionDelivery | null>;
   signingSecret: string | undefined;
   now: () => Date;
   newNonce: () => string;
-  sign: (payload: string, secret: string) => Promise<string>;
-  approve: (input: { deliveryId: string; adminId: string; nonce: string; approvedAt: string; payload: string; signature: string }) => Promise<string>;
-  reject: (input: { deliveryId: string; adminId: string; reason: string }) => Promise<string>;
+  sign: (payload: DecisionPayload, secret: string) => Promise<DecisionEnvelope>;
+  approve: (input: SignedDecision) => Promise<string>;
+  reject: (input: SignedDecision & { reason: string }) => Promise<string>;
 };
 
 const known: readonly DecisionOutcome[] = ['approved', 'rejected', 'not_found', 'not_staged', 'not_active', 'recipient_changed'];
 const asOutcome = (value: string): DecisionOutcome => ((known as readonly string[]).includes(value) ? (value as DecisionOutcome) : 'failed');
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 export async function decideDelivery(input: { deliveryId: string; adminId: string; decision: 'approve' | 'reject'; reason: string }, deps: DecisionDeps): Promise<DecisionResult> {
-  if (input.decision === 'reject') return { outcome: asOutcome(await deps.reject({ deliveryId: input.deliveryId, adminId: input.adminId, reason: input.reason })) };
-
   const delivery = await deps.load(input.deliveryId);
   if (!delivery) return { outcome: 'not_found' };
-  if (delivery.status !== 'staged') return { outcome: 'not_staged' };
-  const recipient = delivery.registeredEmail.toLowerCase();
-  if (recipient !== delivery.recipientEmail.toLowerCase()) return { outcome: 'recipient_changed' };
+  const approving = input.decision === 'approve';
+  // Approve: only a version still waiting. Reject: a waiting version, or an approval not yet used (a withdrawal).
+  if (approving && delivery.status !== 'staged') return { outcome: 'not_staged' };
+  if (!approving && delivery.status !== 'staged' && delivery.status !== 'approved') return { outcome: 'not_active' };
+  if (approving && !same(delivery.registeredEmail, delivery.recipientEmail)) return { outcome: 'recipient_changed' };
   if (!deps.signingSecret) return { outcome: 'signing_unavailable' };
+  if (!/^[1-9]\d{0,8}$/.test(delivery.deliveryVersion)) return { outcome: 'failed' };
 
-  const approvedAt = deps.now().toISOString();
+  const issued = deps.now();
+  const issuedAt = issued.toISOString();
+  const expiresAt = new Date(issued.getTime() + DECISION_VALID_HOURS * 3_600_000).toISOString();
   const nonce = deps.newNonce();
-  const payload = buildApprovalPayload({
-    orderId: delivery.orderId,
-    orderReference: delivery.orderReference,
-    deliveryVersion: delivery.deliveryVersion,
-    manifestChecksum: delivery.manifestChecksum,
-    photoCount: delivery.photoCount,
-    recipientEmail: recipient,
-    approvedAt,
-    approvalNonce: nonce,
-  });
-  const signature = await deps.sign(payload, deps.signingSecret);
-  return { outcome: asOutcome(await deps.approve({ deliveryId: delivery.id, adminId: input.adminId, nonce, approvedAt, payload, signature })) };
+  const envelope = await deps.sign(
+    {
+      type: DECISION_TYPE,
+      decision: approving ? 'approved' : 'rejected',
+      nonce,
+      order_id: delivery.orderId,
+      order_reference: delivery.orderReference,
+      delivery_version: Number(delivery.deliveryVersion),
+      manifest_sha256: delivery.manifestChecksum,
+      photo_count: delivery.photoCount,
+      // Exactly the address the engine staged the version for.
+      recipient_email: delivery.recipientEmail,
+      issued_at: issuedAt,
+      expires_at: expiresAt,
+      actor: `admin:${input.adminId}`,
+    },
+    deps.signingSecret,
+  );
+  const signed: SignedDecision = { deliveryId: delivery.id, adminId: input.adminId, nonce, issuedAt, expiresAt, envelope };
+  return { outcome: asOutcome(approving ? await deps.approve(signed) : await deps.reject({ ...signed, reason: input.reason })) };
 }

@@ -1,17 +1,18 @@
 // Delivery review wording shared by the order page and File Transfers.
-export const deliveryStatuses = ['staged', 'approved', 'rejected', 'superseded', 'dispatched', 'downloaded'] as const;
+export const deliveryStatuses = ['staged', 'approved', 'approval_invalid', 'rejected', 'superseded', 'dispatched', 'downloaded'] as const;
 export type DeliveryStatus = (typeof deliveryStatuses)[number];
 
 export const deliveryLabels: Record<DeliveryStatus, string> = {
   staged: 'Ready for QC',
   approved: 'Approved, waiting to send',
+  approval_invalid: 'Approval refused by the engine',
   rejected: 'Rejected',
   superseded: 'Superseded',
   dispatched: 'Sent by MASV',
   downloaded: 'Downloaded',
 };
 
-export const deliveryTones: Record<DeliveryStatus, string> = { staged: 'alert', approved: 'progress', rejected: 'wait', superseded: 'wait', dispatched: 'done', downloaded: 'done' };
+export const deliveryTones: Record<DeliveryStatus, string> = { staged: 'alert', approved: 'progress', approval_invalid: 'alert', rejected: 'wait', superseded: 'wait', dispatched: 'done', downloaded: 'done' };
 
 export function asDeliveryStatus(value: string): DeliveryStatus {
   return (deliveryStatuses as readonly string[]).includes(value) ? (value as DeliveryStatus) : 'superseded';

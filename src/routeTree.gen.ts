@@ -40,6 +40,9 @@ import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/em
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 import { Route as ApiPublicEngineV1DeliveriesPendingApprovalRouteImport } from './routes/api/public/engine/v1/deliveries/pending-approval'
+import { Route as ApiPublicEngineV1OrdersChangesRouteImport } from './routes/api/public/engine/v1/orders/changes'
+import { Route as ApiPublicEngineV1OrdersIdContactRouteImport } from './routes/api/public/engine/v1/orders/$id/contact'
+import { Route as ApiPublicEngineV1OrdersIdDeliveriesDecisionOutcomeRouteImport } from './routes/api/public/engine/v1/orders/$id/deliveries/decision-outcome'
 import { Route as ApiPublicEngineV1OrdersIdDeliveriesDispatchedRouteImport } from './routes/api/public/engine/v1/orders/$id/deliveries/dispatched'
 import { Route as ApiPublicEngineV1OrdersIdDeliveriesDownloadedRouteImport } from './routes/api/public/engine/v1/orders/$id/deliveries/downloaded'
 import { Route as ApiPublicEngineV1OrdersIdDeliveriesStageRouteImport } from './routes/api/public/engine/v1/orders/$id/deliveries/stage'
@@ -211,6 +214,24 @@ const ApiPublicEngineV1DeliveriesPendingApprovalRoute =
     path: '/api/public/engine/v1/deliveries/pending-approval',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicEngineV1OrdersChangesRoute =
+  ApiPublicEngineV1OrdersChangesRouteImport.update({
+    id: '/api/public/engine/v1/orders/changes',
+    path: '/api/public/engine/v1/orders/changes',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicEngineV1OrdersIdContactRoute =
+  ApiPublicEngineV1OrdersIdContactRouteImport.update({
+    id: '/api/public/engine/v1/orders/$id/contact',
+    path: '/api/public/engine/v1/orders/$id/contact',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicEngineV1OrdersIdDeliveriesDecisionOutcomeRoute =
+  ApiPublicEngineV1OrdersIdDeliveriesDecisionOutcomeRouteImport.update({
+    id: '/api/public/engine/v1/orders/$id/deliveries/decision-outcome',
+    path: '/api/public/engine/v1/orders/$id/deliveries/decision-outcome',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicEngineV1OrdersIdDeliveriesDispatchedRoute =
   ApiPublicEngineV1OrdersIdDeliveriesDispatchedRouteImport.update({
     id: '/api/public/engine/v1/orders/$id/deliveries/dispatched',
@@ -261,6 +282,9 @@ export interface FileRoutesByFullPath {
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/admin/orders/': typeof AuthenticatedAdminOrdersIndexRoute
   '/api/public/engine/v1/deliveries/pending-approval': typeof ApiPublicEngineV1DeliveriesPendingApprovalRoute
+  '/api/public/engine/v1/orders/changes': typeof ApiPublicEngineV1OrdersChangesRoute
+  '/api/public/engine/v1/orders/$id/contact': typeof ApiPublicEngineV1OrdersIdContactRoute
+  '/api/public/engine/v1/orders/$id/deliveries/decision-outcome': typeof ApiPublicEngineV1OrdersIdDeliveriesDecisionOutcomeRoute
   '/api/public/engine/v1/orders/$id/deliveries/dispatched': typeof ApiPublicEngineV1OrdersIdDeliveriesDispatchedRoute
   '/api/public/engine/v1/orders/$id/deliveries/downloaded': typeof ApiPublicEngineV1OrdersIdDeliveriesDownloadedRoute
   '/api/public/engine/v1/orders/$id/deliveries/stage': typeof ApiPublicEngineV1OrdersIdDeliveriesStageRoute
@@ -295,6 +319,9 @@ export interface FileRoutesByTo {
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/admin/orders': typeof AuthenticatedAdminOrdersIndexRoute
   '/api/public/engine/v1/deliveries/pending-approval': typeof ApiPublicEngineV1DeliveriesPendingApprovalRoute
+  '/api/public/engine/v1/orders/changes': typeof ApiPublicEngineV1OrdersChangesRoute
+  '/api/public/engine/v1/orders/$id/contact': typeof ApiPublicEngineV1OrdersIdContactRoute
+  '/api/public/engine/v1/orders/$id/deliveries/decision-outcome': typeof ApiPublicEngineV1OrdersIdDeliveriesDecisionOutcomeRoute
   '/api/public/engine/v1/orders/$id/deliveries/dispatched': typeof ApiPublicEngineV1OrdersIdDeliveriesDispatchedRoute
   '/api/public/engine/v1/orders/$id/deliveries/downloaded': typeof ApiPublicEngineV1OrdersIdDeliveriesDownloadedRoute
   '/api/public/engine/v1/orders/$id/deliveries/stage': typeof ApiPublicEngineV1OrdersIdDeliveriesStageRoute
@@ -332,6 +359,9 @@ export interface FileRoutesById {
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/_authenticated/admin/orders/': typeof AuthenticatedAdminOrdersIndexRoute
   '/api/public/engine/v1/deliveries/pending-approval': typeof ApiPublicEngineV1DeliveriesPendingApprovalRoute
+  '/api/public/engine/v1/orders/changes': typeof ApiPublicEngineV1OrdersChangesRoute
+  '/api/public/engine/v1/orders/$id/contact': typeof ApiPublicEngineV1OrdersIdContactRoute
+  '/api/public/engine/v1/orders/$id/deliveries/decision-outcome': typeof ApiPublicEngineV1OrdersIdDeliveriesDecisionOutcomeRoute
   '/api/public/engine/v1/orders/$id/deliveries/dispatched': typeof ApiPublicEngineV1OrdersIdDeliveriesDispatchedRoute
   '/api/public/engine/v1/orders/$id/deliveries/downloaded': typeof ApiPublicEngineV1OrdersIdDeliveriesDownloadedRoute
   '/api/public/engine/v1/orders/$id/deliveries/stage': typeof ApiPublicEngineV1OrdersIdDeliveriesStageRoute
@@ -369,6 +399,9 @@ export interface FileRouteTypes {
     | '/lovable/email/transactional/preview'
     | '/admin/orders/'
     | '/api/public/engine/v1/deliveries/pending-approval'
+    | '/api/public/engine/v1/orders/changes'
+    | '/api/public/engine/v1/orders/$id/contact'
+    | '/api/public/engine/v1/orders/$id/deliveries/decision-outcome'
     | '/api/public/engine/v1/orders/$id/deliveries/dispatched'
     | '/api/public/engine/v1/orders/$id/deliveries/downloaded'
     | '/api/public/engine/v1/orders/$id/deliveries/stage'
@@ -403,6 +436,9 @@ export interface FileRouteTypes {
     | '/lovable/email/transactional/preview'
     | '/admin/orders'
     | '/api/public/engine/v1/deliveries/pending-approval'
+    | '/api/public/engine/v1/orders/changes'
+    | '/api/public/engine/v1/orders/$id/contact'
+    | '/api/public/engine/v1/orders/$id/deliveries/decision-outcome'
     | '/api/public/engine/v1/orders/$id/deliveries/dispatched'
     | '/api/public/engine/v1/orders/$id/deliveries/downloaded'
     | '/api/public/engine/v1/orders/$id/deliveries/stage'
@@ -439,6 +475,9 @@ export interface FileRouteTypes {
     | '/lovable/email/transactional/preview'
     | '/_authenticated/admin/orders/'
     | '/api/public/engine/v1/deliveries/pending-approval'
+    | '/api/public/engine/v1/orders/changes'
+    | '/api/public/engine/v1/orders/$id/contact'
+    | '/api/public/engine/v1/orders/$id/deliveries/decision-outcome'
     | '/api/public/engine/v1/orders/$id/deliveries/dispatched'
     | '/api/public/engine/v1/orders/$id/deliveries/downloaded'
     | '/api/public/engine/v1/orders/$id/deliveries/stage'
@@ -462,6 +501,9 @@ export interface RootRouteChildren {
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
   ApiPublicEngineV1DeliveriesPendingApprovalRoute: typeof ApiPublicEngineV1DeliveriesPendingApprovalRoute
+  ApiPublicEngineV1OrdersChangesRoute: typeof ApiPublicEngineV1OrdersChangesRoute
+  ApiPublicEngineV1OrdersIdContactRoute: typeof ApiPublicEngineV1OrdersIdContactRoute
+  ApiPublicEngineV1OrdersIdDeliveriesDecisionOutcomeRoute: typeof ApiPublicEngineV1OrdersIdDeliveriesDecisionOutcomeRoute
   ApiPublicEngineV1OrdersIdDeliveriesDispatchedRoute: typeof ApiPublicEngineV1OrdersIdDeliveriesDispatchedRoute
   ApiPublicEngineV1OrdersIdDeliveriesDownloadedRoute: typeof ApiPublicEngineV1OrdersIdDeliveriesDownloadedRoute
   ApiPublicEngineV1OrdersIdDeliveriesStageRoute: typeof ApiPublicEngineV1OrdersIdDeliveriesStageRoute
@@ -686,6 +728,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicEngineV1DeliveriesPendingApprovalRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/engine/v1/orders/changes': {
+      id: '/api/public/engine/v1/orders/changes'
+      path: '/api/public/engine/v1/orders/changes'
+      fullPath: '/api/public/engine/v1/orders/changes'
+      preLoaderRoute: typeof ApiPublicEngineV1OrdersChangesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/engine/v1/orders/$id/contact': {
+      id: '/api/public/engine/v1/orders/$id/contact'
+      path: '/api/public/engine/v1/orders/$id/contact'
+      fullPath: '/api/public/engine/v1/orders/$id/contact'
+      preLoaderRoute: typeof ApiPublicEngineV1OrdersIdContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/engine/v1/orders/$id/deliveries/decision-outcome': {
+      id: '/api/public/engine/v1/orders/$id/deliveries/decision-outcome'
+      path: '/api/public/engine/v1/orders/$id/deliveries/decision-outcome'
+      fullPath: '/api/public/engine/v1/orders/$id/deliveries/decision-outcome'
+      preLoaderRoute: typeof ApiPublicEngineV1OrdersIdDeliveriesDecisionOutcomeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/engine/v1/orders/$id/deliveries/dispatched': {
       id: '/api/public/engine/v1/orders/$id/deliveries/dispatched'
       path: '/api/public/engine/v1/orders/$id/deliveries/dispatched'
@@ -779,6 +842,10 @@ const rootRouteChildren: RootRouteChildren = {
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
   ApiPublicEngineV1DeliveriesPendingApprovalRoute:
     ApiPublicEngineV1DeliveriesPendingApprovalRoute,
+  ApiPublicEngineV1OrdersChangesRoute: ApiPublicEngineV1OrdersChangesRoute,
+  ApiPublicEngineV1OrdersIdContactRoute: ApiPublicEngineV1OrdersIdContactRoute,
+  ApiPublicEngineV1OrdersIdDeliveriesDecisionOutcomeRoute:
+    ApiPublicEngineV1OrdersIdDeliveriesDecisionOutcomeRoute,
   ApiPublicEngineV1OrdersIdDeliveriesDispatchedRoute:
     ApiPublicEngineV1OrdersIdDeliveriesDispatchedRoute,
   ApiPublicEngineV1OrdersIdDeliveriesDownloadedRoute:

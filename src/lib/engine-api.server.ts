@@ -1,27 +1,19 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import type { Json } from '@/integrations/supabase/types';
-import { deliveryPublicKeyHex, verifyApproval } from '@/lib/delivery-approval';
+import { signEngineResponse, splitRawUrl } from '@/lib/engine-auth';
 import { alertOwner, notifyDeliverySent, notifyDeliveryStaged } from '@/lib/notifications.server';
-import { handleEngineRequest, type DeliveryRecord, type EngineDeps, type PendingDelivery, type RpcResult, type StoredResponse } from '@/lib/engine-api';
-
-export const DELIVERY_SELECT = 'id, order_id, delivery_version, photo_count, manifest_checksum, recipient_email, status, staged_at, rejection_reason, rejected_at, approved_at, approval_nonce, approval_payload, approval_signature, order:orders!inner(order_reference, photographer:photographers!inner(email))';
-
-export type DeliveryRow = {
-  id: string; order_id: string; delivery_version: string; photo_count: number; manifest_checksum: string; recipient_email: string; status: string; staged_at: string;
-  rejection_reason: string | null; rejected_at: string | null; approved_at: string | null; approval_nonce: string | null; approval_payload: string | null; approval_signature: string | null;
-  order: { order_reference: string; photographer: { email: string } };
-};
-
-export const toRecord = (row: DeliveryRow): DeliveryRecord => ({
-  id: row.id, orderId: row.order_id, orderReference: row.order.order_reference, deliveryVersion: row.delivery_version, photoCount: row.photo_count, manifestChecksum: row.manifest_checksum,
-  recipientEmail: row.recipient_email, registeredEmail: row.order.photographer.email, status: row.status, stagedAt: row.staged_at, rejectionReason: row.rejection_reason, rejectedAt: row.rejected_at,
-  approvedAt: row.approved_at, approvalNonce: row.approval_nonce, approvalPayload: row.approval_payload, approvalSignature: row.approval_signature,
-});
+import { handleEngineRequest, type ChangeRow, type EngineDeps, type EngineEffect, type RpcResult, type StoredResponse } from '@/lib/engine-api';
 
 function rpcResult(data: Json | null, error: { code?: string } | null, what: string): RpcResult {
   if (error) throw new Error(`${what} failed: ${error.code ?? 'unknown'}`);
   if (!data || typeof data !== 'object' || Array.isArray(data) || typeof data['outcome'] !== 'string') throw new Error(`${what} returned no outcome`);
   return data as RpcResult;
+}
+
+function rpcList(data: Json | null, error: { code?: string } | null, what: string): unknown[] {
+  if (error) throw new Error(`${what} failed: ${error.code ?? 'unknown'}`);
+  if (!Array.isArray(data)) throw new Error(`${what} returned no list`);
+  return data;
 }
 
 const fromStored = (row: { http_method: string; endpoint: string; request_body_hash: string; response_status: number; response_body: Json }): StoredResponse => ({ method: row.http_method, endpoint: row.endpoint, bodyHash: row.request_body_hash, status: row.response_status, body: row.response_body });
@@ -35,10 +27,11 @@ export function createEngineDeps(): EngineDeps {
   };
   return {
     secret: process.env['ENGINE_API_SECRET'],
-    nowSeconds: Math.floor(Date.now() / 1000),
-    async verifyApprovalSignature(payload, signature) {
-      const secret = process.env['DELIVERY_SIGNING_PRIVATE_KEY'];
-      return secret ? verifyApproval(payload, signature, await deliveryPublicKeyHex(secret)) : false;
+    now: new Date(),
+    async claimNonce(nonce) {
+      const { data, error } = await supabaseAdmin.rpc('engine_claim_nonce', { p_nonce: nonce });
+      if (error) throw new Error(`nonce check failed: ${error.code}`);
+      return data === true;
     },
     findIdempotent,
     async saveIdempotent(key, orderId, response) {
@@ -51,28 +44,32 @@ export function createEngineDeps(): EngineDeps {
       }
       throw new Error(`idempotency save failed: ${error.code}`);
     },
+    async loadOrder(orderId) {
+      const { data, error } = await supabaseAdmin.from('orders').select('order_reference, payment_status, photographer:photographers!inner(email)').eq('id', orderId).maybeSingle();
+      if (error) throw new Error(`order lookup failed: ${error.code}`);
+      return data ? { orderReference: data.order_reference, paymentStatus: data.payment_status, email: data.photographer.email } : null;
+    },
+    async listChanges(after, take) {
+      // Both cursor arguments are nullable in the database; the generated argument types are not.
+      const { data, error } = await supabaseAdmin.rpc('engine_order_changes', { p_after_changed_at: (after?.changed_at ?? null) as string, p_after_order_id: (after?.order_id ?? null) as string, p_limit: take });
+      return rpcList(data, error, 'order changes') as ChangeRow[];
+    },
     async stageDelivery(input) {
-      const { data, error } = await supabaseAdmin.rpc('engine_stage_delivery', { p_order_id: input.orderId, p_order_reference: input.orderReference, p_recipient_email: input.recipientEmail, p_delivery_version: input.deliveryVersion, p_photo_count: input.photoCount, p_manifest_checksum: input.manifestChecksum });
+      const { data, error } = await supabaseAdmin.rpc('engine_stage_delivery', { p_order_id: input.orderId, p_order_reference: input.orderReference, p_recipient_email: input.recipientEmail, p_delivery_version: input.deliveryVersion, p_photo_count: input.photoCount, p_manifest_checksum: input.manifestChecksum, p_qc: input.qc as Json });
       return rpcResult(data, error, 'stage');
     },
-    async listPending() {
-      const { data, error } = await supabaseAdmin.from('order_deliveries').select(DELIVERY_SELECT).in('status', ['staged', 'approved', 'rejected']).order('staged_at', { ascending: false }).limit(500);
-      if (error) throw new Error(`pending deliveries lookup failed: ${error.code}`);
-      const rows = (data as unknown as DeliveryRow[]).map(toRecord);
-      const rejectedOrders = [...new Set(rows.filter((row) => row.status === 'rejected').map((row) => row.orderId))];
-      // A rejection is only reported while it is still the newest version of its order.
-      const newest = new Map<string, string>();
-      if (rejectedOrders.length) {
-        const { data: all, error: allError } = await supabaseAdmin.from('order_deliveries').select('order_id, staged_at').in('order_id', rejectedOrders).order('staged_at', { ascending: false });
-        if (allError) throw new Error(`delivery history lookup failed: ${allError.code}`);
-        for (const row of all) if (!newest.has(row.order_id)) newest.set(row.order_id, row.staged_at);
-      }
-      return rows.filter((row) => row.status !== 'rejected' || newest.get(row.orderId) === row.stagedAt) as PendingDelivery[];
+    async listPendingDecisions() {
+      const { data, error } = await supabaseAdmin.rpc('engine_pending_decisions');
+      return rpcList(data, error, 'pending decisions');
+    },
+    async recordDecisionOutcome(input) {
+      const { data, error } = await supabaseAdmin.rpc('engine_record_decision_outcome', { p_order_id: input.orderId, p_delivery_version: input.deliveryVersion, p_nonce: input.nonce as string, p_outcome: input.outcome, p_reason: input.reason as string });
+      return rpcResult(data, error, 'decision outcome');
     },
     async loadDelivery(orderId, deliveryVersion) {
-      const { data, error } = await supabaseAdmin.from('order_deliveries').select(DELIVERY_SELECT).eq('order_id', orderId).eq('delivery_version', deliveryVersion).maybeSingle();
+      const { data, error } = await supabaseAdmin.from('order_deliveries').select('status, masv_package_id').eq('order_id', orderId).eq('delivery_version', deliveryVersion).maybeSingle();
       if (error) throw new Error(`delivery lookup failed: ${error.code}`);
-      return data ? toRecord(data as unknown as DeliveryRow) : null;
+      return data ? { status: data.status, masvPackageId: data.masv_package_id } : null;
     },
     async markDispatched(input) {
       // The optional transfer reference is nullable in the database; the generated argument type is not.
@@ -80,17 +77,31 @@ export function createEngineDeps(): EngineDeps {
       return rpcResult(data, error, 'dispatch');
     },
     async markDownloaded(input) {
-      const { data, error } = await supabaseAdmin.rpc('engine_mark_downloaded', { p_order_id: input.orderId, p_delivery_version: input.deliveryVersion, p_masv_package_id: input.masvPackageId, p_evidence: input.evidence });
+      const { data, error } = await supabaseAdmin.rpc('engine_mark_downloaded', { p_order_id: input.orderId, p_delivery_version: input.deliveryVersion, p_masv_package_id: input.masvPackageId, p_evidence: input.evidence as Json });
       return rpcResult(data, error, 'download');
     },
   };
 }
 
-/** One entry point for all four engine routes: authenticate, decide, log one line, answer. */
+/** Emails that follow a first-time result. A repeated request never reaches here, so nothing is sent twice. */
+async function afterEffect(effect: EngineEffect): Promise<void> {
+  if (effect.kind === 'staged') await notifyDeliveryStaged(effect.deliveryId);
+  else if (effect.kind === 'dispatched') await notifyDeliverySent(effect.orderId);
+  else await alertOwner(`approval-refused-${effect.orderId}-${effect.deliveryVersion}`, 'The production engine refused an approval', `The production engine could not use your approval of delivery version ${effect.deliveryVersion}, so nothing was sent to the photographer. The order page shows the reason the engine gave.`, `/admin/orders/${effect.orderId}`, 'Open the order');
+}
+
+/** One entry point for all seven engine routes: authenticate, decide, log one line, sign the answer. */
 export async function respondToEngine(request: Request): Promise<Response> {
-  const headers = { 'Cache-Control': 'no-store' };
+  const secret = process.env['ENGINE_API_SECRET'];
+  // Every answer, errors included, is signed over its exact bytes and bound to the request's nonce.
+  const answer = async (status: number, body: unknown, path: string, nonce: string) => {
+    const text = JSON.stringify(body);
+    const headers: Record<string, string> = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
+    if (secret) headers['X-Orvell-Response-Signature'] = await signEngineResponse(secret, { status, path, nonce, body: text });
+    return new Response(text, { status, headers });
+  };
   try {
-    const rawBody = request.method === 'GET' ? '' : await request.text();
+    const rawBody = request.method === 'GET' ? new Uint8Array(0) : new Uint8Array(await request.arrayBuffer());
     const host = new URL(request.url).hostname;
     const proto = request.headers.get('x-forwarded-proto') ?? new URL(request.url).protocol.replace(':', '');
     const result = await handleEngineRequest({ method: request.method, url: request.url, secure: proto === 'https' || host === 'localhost' || host === '127.0.0.1', header: (name) => request.headers.get(name), rawBody }, createEngineDeps());
@@ -98,17 +109,12 @@ export async function respondToEngine(request: Request): Promise<Response> {
     const line = JSON.stringify({ method: request.method, status: result.status, ...result.log });
     if (result.status >= 400) console.warn('[engine-api]', line);
     else console.info('[engine-api]', line);
-    // A first-time result only: a repeated request never sends a second email.
-    if (!result.log.replayed && result.log.outcome === 'staged') {
-      const deliveryId = (result.body as { delivery_id?: unknown } | null)?.delivery_id;
-      if (typeof deliveryId === 'string') await notifyDeliveryStaged(deliveryId);
-    }
-    if (!result.log.replayed && result.log.outcome === 'dispatched' && result.log.order_id) await notifyDeliverySent(result.log.order_id);
-    return Response.json(result.body, { status: result.status, headers });
+    if (result.effect) await afterEffect(result.effect);
+    return await answer(result.status, result.body, result.path, result.nonce);
   } catch (error) {
     console.error('[engine-api]', JSON.stringify({ method: request.method, status: 500, outcome: 'processing_failed', error: error instanceof Error ? error.message.slice(0, 200) : 'unknown' }));
     // At most one alert an hour, however often the engine retries.
     await alertOwner(`engine-${new Date().toISOString().slice(0, 13)}`, 'The production engine connection reported a failure', 'A request from the production engine could not be processed. The engine will try again by itself; if this repeats, check the order it was working on.', '/admin/orders', 'Open orders');
-    return Response.json({ error: 'processing_failed' }, { status: 500, headers });
+    return answer(500, { error: 'processing_failed' }, splitRawUrl(request.url)?.path ?? '', request.headers.get('x-orvell-nonce') ?? '');
   }
 }

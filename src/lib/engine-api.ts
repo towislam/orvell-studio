@@ -1,180 +1,207 @@
-import { z } from 'zod';
-import { buildApprovalPayload } from '@/lib/delivery-approval';
-import { authenticateEngineRequest, ENGINE_PREFIX, type EngineRequest } from '@/lib/engine-auth';
+import { authenticateEngineRequest, ENGINE_MAX_BODY_BYTES, ENGINE_PREFIX, splitRawUrl, type EngineRequest } from '@/lib/engine-auth';
 
-// Rules for the production engine API. Pure: authentication, routing, idempotency and approval checks
-// are decided here, with the database and keys supplied by the caller so the rules can be tested.
-// The engine can stage a delivery and report what MASV did. It has no way to approve one.
+// Rules for the production engine API: the seven routes of the engine's contract. Pure: the database and
+// keys are supplied by the caller so the rules can be tested.
+// The engine can read orders, stage a delivery, acknowledge the owner's decision and report what MASV did.
+// It has no way to approve a delivery.
 
 export type RpcResult = { outcome: string } & Record<string, unknown>;
 export type StoredResponse = { method: string; endpoint: string; bodyHash: string; status: number; body: unknown };
-
-export type PendingDelivery = {
-  id: string;
-  orderId: string;
-  orderReference: string;
-  deliveryVersion: string;
-  photoCount: number;
-  manifestChecksum: string;
-  recipientEmail: string;
-  registeredEmail: string;
-  status: 'staged' | 'approved' | 'rejected';
-  stagedAt: string;
-  rejectionReason: string | null;
-  rejectedAt: string | null;
-  approvedAt: string | null;
-  approvalNonce: string | null;
-  approvalPayload: string | null;
-  approvalSignature: string | null;
-};
-
-export type DeliveryRecord = Omit<PendingDelivery, 'status'> & { status: string };
+export type EngineOrder = { orderReference: string; paymentStatus: string; email: string };
+export type ChangeRow = { order_id: string; changed_at: string } & Record<string, unknown>;
+export type Cursor = { changed_at: string; order_id: string };
 
 export type EngineDeps = {
   secret: string | undefined;
-  nowSeconds: number;
-  /** Checks an owner approval against the public key of the server's signing key. */
-  verifyApprovalSignature: (payload: string, signature: string) => Promise<boolean>;
+  now: Date;
+  /** Records a request nonce; false when it has been used before. */
+  claimNonce: (nonce: string) => Promise<boolean>;
   findIdempotent: (key: string) => Promise<StoredResponse | null>;
   /** Saves the first response for a key; returns the response that is now stored. */
   saveIdempotent: (key: string, orderId: string | null, response: StoredResponse) => Promise<StoredResponse>;
-  stageDelivery: (input: { orderId: string; orderReference: string; recipientEmail: string; deliveryVersion: string; photoCount: number; manifestChecksum: string }) => Promise<RpcResult>;
-  listPending: () => Promise<PendingDelivery[]>;
-  loadDelivery: (orderId: string, deliveryVersion: string) => Promise<DeliveryRecord | null>;
+  loadOrder: (orderId: string) => Promise<EngineOrder | null>;
+  /** Orders after the cursor in (changed_at, order_id) order, at most `take` of them. */
+  listChanges: (after: Cursor | null, take: number) => Promise<ChangeRow[]>;
+  stageDelivery: (input: { orderId: string; orderReference: string; recipientEmail: string; deliveryVersion: string; photoCount: number; manifestChecksum: string; qc: unknown }) => Promise<RpcResult>;
+  /** Signed owner decisions the engine has not acknowledged yet, already in the contract's shape. */
+  listPendingDecisions: () => Promise<unknown[]>;
+  recordDecisionOutcome: (input: { orderId: string; deliveryVersion: string; nonce: string | null; outcome: string; reason: string | null }) => Promise<RpcResult>;
+  loadDelivery: (orderId: string, deliveryVersion: string) => Promise<{ status: string; masvPackageId: string | null } | null>;
   markDispatched: (input: { orderId: string; deliveryVersion: string; approvalNonce: string; manifestChecksum: string; masvPackageId: string; masvTransferId: string | null }) => Promise<RpcResult>;
-  markDownloaded: (input: { orderId: string; deliveryVersion: string; masvPackageId: string; evidence: { source: string; event_id: string | null; downloaded_at: string } }) => Promise<RpcResult>;
+  markDownloaded: (input: { orderId: string; deliveryVersion: string; masvPackageId: string; evidence: unknown }) => Promise<RpcResult>;
 };
 
-export type EngineResponse = { status: number; body: unknown; log: { endpoint: string; outcome: string; order_id: string | null; replayed: boolean } };
+/** What the caller should do after a first-time result; never set on a repeated request. */
+export type EngineEffect = { kind: 'staged'; deliveryId: string } | { kind: 'dispatched'; orderId: string } | { kind: 'approval_refused'; orderId: string; deliveryVersion: string };
 
-const version = z.string().regex(/^[A-Za-z0-9._-]{1,32}$/);
-const checksum = z.string().regex(/^[0-9a-f]{64}$/);
-const masvId = z.string().regex(/^[A-Za-z0-9_-]{6,128}$/);
+export type EngineResponse = {
+  status: number;
+  body: unknown;
+  /** Path and request nonce the response signature is bound to. */
+  path: string;
+  nonce: string;
+  effect?: EngineEffect;
+  log: { endpoint: string; outcome: string; order_id: string | null; replayed: boolean };
+};
 
-const stageBody = z.strictObject({
-  order_reference: z.string().regex(/^ORV-\d{4}-\d{4,9}$/),
-  recipient_email: z.string().email().max(320),
-  delivery_version: version,
-  photo_count: z.number().int().min(1).max(100_000),
-  manifest_checksum: checksum,
-});
-const dispatchedBody = z.strictObject({ delivery_version: version, approval_nonce: z.string().uuid(), manifest_checksum: checksum, masv_package_id: masvId, masv_transfer_id: masvId.optional() });
-const downloadedBody = z.strictObject({
-  delivery_version: version,
-  masv_package_id: masvId,
-  // A download is only recorded with evidence that came from MASV itself.
-  download_event: z.strictObject({ source: z.enum(['masv_webhook', 'masv_api']), event_id: z.string().min(1).max(200).optional(), downloaded_at: z.string().datetime() }),
-});
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const CHECKSUM = /^[0-9a-f]{64}$/;
+// Whole numbers only: the signed decision carries the version as a number.
+const VERSION = /^[1-9]\d{0,8}$/;
+const MASV_ID = /^[A-Za-z0-9_-]{1,200}$/;
+const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/;
+const ORDER_ROUTE = new RegExp(`^${ENGINE_PREFIX}/orders/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/(contact|deliveries/stage|deliveries/decision-outcome|deliveries/dispatched|deliveries/downloaded)$`);
+const STAGE_FIELDS = ['order_reference', 'recipient_email', 'delivery_version', 'photo_count', 'manifest_checksum', 'qc'];
 
-const OUTCOME_STATUS: Record<string, number> = { staged: 201, dispatched: 200, already_dispatched: 200, downloaded: 200, already_downloaded: 200, order_not_found: 404, delivery_not_found: 404 };
-const ORDER_ROUTE = new RegExp(`^${ENGINE_PREFIX}/orders/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/deliveries/(stage|dispatched|downloaded)$`);
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+type Body = Record<string, unknown>;
+const text = (value: unknown): string | null => (typeof value === 'string' ? value : null);
+const sameEmail = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-function parseJson(text: string): unknown {
+function parseObject(bytes: Uint8Array): Body | null {
   try {
-    return JSON.parse(text) as unknown;
+    const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    return value && typeof value === 'object' && !Array.isArray(value) ? (value as Body) : null;
   } catch {
-    return undefined;
+    return null;
   }
 }
 
-/** True when the stored approval is the owner's signature over exactly this delivery as it stands now. */
-export async function approvalIsValid(delivery: DeliveryRecord, verify: EngineDeps['verifyApprovalSignature']): Promise<boolean> {
-  if (delivery.status !== 'approved' || !delivery.approvedAt || !delivery.approvalNonce || !delivery.approvalPayload || !delivery.approvalSignature) return false;
-  const expected = buildApprovalPayload({
-    orderId: delivery.orderId,
-    orderReference: delivery.orderReference,
-    deliveryVersion: delivery.deliveryVersion,
-    manifestChecksum: delivery.manifestChecksum,
-    photoCount: delivery.photoCount,
-    // The address registered today, so an approval stops working if the photographer's email is changed.
-    recipientEmail: delivery.registeredEmail.toLowerCase(),
-    approvedAt: new Date(delivery.approvedAt).toISOString(),
-    approvalNonce: delivery.approvalNonce,
-  });
-  return expected === delivery.approvalPayload && (await verify(delivery.approvalPayload, delivery.approvalSignature));
-}
-
 export async function handleEngineRequest(request: EngineRequest, deps: EngineDeps): Promise<EngineResponse> {
-  const auth = await authenticateEngineRequest(request, deps.secret, deps.nowSeconds);
-  if (!auth.ok) return { status: auth.status, body: { error: auth.error }, log: { endpoint: 'unauthenticated', outcome: auth.error, order_id: null, replayed: false } };
+  const raw = splitRawUrl(request.url);
+  const path = raw?.path ?? '';
+  const nonce = request.header('x-orvell-nonce') ?? '';
+  const reply = (status: number, body: unknown, endpoint: string, outcome: string, orderId: string | null = null, replayed = false, effect?: EngineEffect): EngineResponse => ({
+    status, body, path, nonce, log: { endpoint, outcome, order_id: orderId, replayed }, ...(effect && !replayed ? { effect } : {}),
+  });
 
-  // Routing uses the very path that was signed, never a decoded or tidied copy.
-  const path = auth.path;
-  const reply = (status: number, body: unknown, endpoint: string, outcome: string, orderId: string | null = null, replayed = false): EngineResponse => ({ status, body, log: { endpoint, outcome, order_id: orderId, replayed } });
+  if (!deps.secret) return reply(503, { error: 'engine_not_configured' }, 'unauthenticated', 'engine_not_configured');
+  if (request.rawBody.length > ENGINE_MAX_BODY_BYTES) return reply(413, { error: 'body_too_large' }, 'unauthenticated', 'body_too_large');
+  const auth = raw ? await authenticateEngineRequest(request, path, deps.secret, Math.floor(deps.now.getTime() / 1000), deps.claimNonce) : ({ ok: false } as const);
+  if (!auth.ok) return reply(401, { error: 'unauthorized' }, 'unauthenticated', 'unauthorized');
+  if (!request.secure) return reply(400, { error: 'https_required' }, 'unknown', 'https_required');
+  // No route takes query parameters, and the signature does not cover them.
+  if (raw?.query) return reply(400, { error: 'unexpected_query' }, 'unknown', 'unexpected_query');
 
-  if (path === `${ENGINE_PREFIX}/deliveries/pending-approval`) {
-    if (request.method !== 'GET') return reply(405, { error: 'method_not_allowed' }, 'pending-approval', 'method_not_allowed');
-    const deliveries = await Promise.all(
-      (await deps.listPending()).map(async (delivery) => {
-        const base = {
-          delivery_id: delivery.id,
-          order_id: delivery.orderId,
-          order_reference: delivery.orderReference,
-          delivery_version: delivery.deliveryVersion,
-          photo_count: delivery.photoCount,
-          manifest_checksum: delivery.manifestChecksum,
-          recipient_email: delivery.recipientEmail,
-          staged_at: delivery.stagedAt,
-        };
-        if (delivery.status === 'rejected') return { ...base, status: 'rejected', rejected_at: delivery.rejectedAt, rejection_reason: delivery.rejectionReason };
-        if (delivery.status === 'approved') {
-          // An approval is handed out only while it still verifies; otherwise the engine is told to wait.
-          if (!(await approvalIsValid(delivery, deps.verifyApprovalSignature))) return { ...base, status: 'approval_invalid' };
-          return { ...base, status: 'approved', approval: { algorithm: 'ed25519', approved_at: new Date(delivery.approvedAt as string).toISOString(), approval_nonce: delivery.approvalNonce, payload: delivery.approvalPayload, signature: delivery.approvalSignature } };
-        }
-        return { ...base, status: 'staged' };
-      }),
-    );
-    return reply(200, { deliveries }, 'pending-approval', 'listed');
+  if (request.method === 'GET') {
+    if (path !== `${ENGINE_PREFIX}/deliveries/pending-approval`) return reply(404, { error: 'not_found' }, 'unknown', 'not_found');
+    return reply(200, { deliveries: await deps.listPendingDecisions() }, 'pending-approval', 'listed');
+  }
+  if (request.method !== 'POST') return reply(404, { error: 'not_found' }, 'unknown', 'not_found');
+
+  const json = parseObject(request.rawBody);
+  if (!json) return reply(400, { error: 'invalid_json' }, 'unknown', 'invalid_json');
+
+  if (path === `${ENGINE_PREFIX}/orders/changes`) {
+    const limit = json['limit'] === undefined || json['limit'] === null || json['limit'] === 0 ? 100 : Number(json['limit']);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) return reply(400, { error: 'invalid_limit' }, 'changes', 'invalid_limit');
+    let after: Cursor | null = null;
+    if (json['after'] !== undefined && json['after'] !== null) {
+      const given = json['after'] as Body;
+      const changedAt = typeof given === 'object' ? text(given['changed_at']) : null;
+      const orderId = typeof given === 'object' ? text(given['order_id']) : null;
+      if (!changedAt || !orderId || !ISO.test(changedAt) || !UUID.test(orderId)) return reply(400, { error: 'invalid_after' }, 'changes', 'invalid_after');
+      after = { changed_at: changedAt, order_id: orderId };
+    }
+    // One more than asked for, only to learn whether another page exists.
+    const rows = await deps.listChanges(after, limit + 1);
+    const page = rows.slice(0, limit);
+    const last = page[page.length - 1];
+    return reply(200, { orders: page, next: last ? { changed_at: last.changed_at, order_id: last.order_id } : after, more: rows.length > limit, as_of: deps.now.toISOString() }, 'changes', 'listed');
   }
 
   const route = ORDER_ROUTE.exec(path);
   if (!route) return reply(404, { error: 'not_found' }, 'unknown', 'not_found');
   const orderId = route[1] as string;
-  const endpoint = route[2] as 'stage' | 'dispatched' | 'downloaded';
-  if (request.method !== 'POST') return reply(405, { error: 'method_not_allowed' }, endpoint, 'method_not_allowed', orderId);
+  const endpoint = (route[2] as string).replace('deliveries/', '');
 
-  const idempotencyKey = request.header('idempotency-key') ?? '';
+  if (endpoint === 'contact') {
+    const order = await deps.loadOrder(orderId);
+    if (!order) return reply(404, { error: 'order_not_found' }, endpoint, 'order_not_found', orderId);
+    if (json['purpose'] !== 'prepare' && json['purpose'] !== 'dispatch') return reply(400, { error: 'invalid_purpose' }, endpoint, 'invalid_purpose', orderId);
+    // The customer's address is released for paid orders only.
+    if (order.paymentStatus !== 'paid') return reply(409, { error: 'not_paid' }, endpoint, 'not_paid', orderId);
+    return reply(200, { email: order.email }, endpoint, `contact_${json['purpose']}`, orderId);
+  }
+
+  // The four reports: each carries an Idempotency-Key that belongs to the first request that used it.
+  const idempotencyKey = (request.header('idempotency-key') ?? '').toLowerCase();
   if (!UUID.test(idempotencyKey)) return reply(400, { error: 'idempotency_key_required' }, endpoint, 'idempotency_key_required', orderId);
-
-  // A key belongs to the first request that used it: same method, endpoint and body, or it is refused.
   const same = (stored: StoredResponse) => stored.method === request.method && stored.endpoint === path && stored.bodyHash === auth.bodyHash;
   const existing = await deps.findIdempotent(idempotencyKey);
   if (existing) return same(existing) ? reply(existing.status, existing.body, endpoint, 'replayed', orderId, true) : reply(409, { error: 'idempotency_conflict' }, endpoint, 'idempotency_conflict', orderId);
 
-  const finish = async (status: number, body: Record<string, unknown>): Promise<EngineResponse> => {
+  const order = await deps.loadOrder(orderId);
+  const finish = async (status: number, body: Body, effect?: EngineEffect): Promise<EngineResponse> => {
     const outcome = String(body['outcome'] ?? body['error'] ?? 'unknown');
-    const stored = await deps.saveIdempotent(idempotencyKey, status === 404 ? null : orderId, { method: request.method, endpoint: path, bodyHash: auth.bodyHash, status, body });
+    const stored = await deps.saveIdempotent(idempotencyKey, order ? orderId : null, { method: request.method, endpoint: path, bodyHash: auth.bodyHash, status, body });
     if (!same(stored)) return reply(409, { error: 'idempotency_conflict' }, endpoint, 'idempotency_conflict', orderId);
-    return reply(stored.status, stored.body, endpoint, outcome, orderId);
+    // If another delivery of the same request finished first, its answer stands and nothing is sent twice.
+    const first = stored.status === status && JSON.stringify(stored.body) === JSON.stringify(body);
+    return reply(stored.status, stored.body, endpoint, outcome, orderId, !first, effect);
   };
-  const fromRpc = (result: RpcResult) => finish(OUTCOME_STATUS[result.outcome] ?? 409, result);
+  if (!order) return finish(404, { error: 'order_not_found' });
 
-  const json = parseJson(request.rawBody);
+  const deliveryVersion = text(json['delivery_version']);
 
   if (endpoint === 'stage') {
-    const body = stageBody.safeParse(json);
-    if (!body.success) return finish(400, { error: 'invalid_body' });
-    return fromRpc(await deps.stageDelivery({ orderId, orderReference: body.data.order_reference, recipientEmail: body.data.recipient_email, deliveryVersion: body.data.delivery_version, photoCount: body.data.photo_count, manifestChecksum: body.data.manifest_checksum }));
+    if (Object.keys(json).some((key) => !STAGE_FIELDS.includes(key))) return finish(400, { error: 'unexpected_field' });
+    const reference = text(json['order_reference']);
+    const recipient = text(json['recipient_email']);
+    if (reference === null || recipient === null) return finish(400, { error: 'invalid_body' });
+    if (reference !== order.orderReference) return finish(409, { outcome: 'order_mismatch' });
+    if (!sameEmail(recipient, order.email)) return finish(409, { outcome: 'recipient_mismatch' });
+    if (deliveryVersion === null) return finish(400, { error: 'delivery_version_must_be_text' });
+    const photoCount = json['photo_count'];
+    const checksum = text(json['manifest_checksum']);
+    const qc = json['qc'] ?? null;
+    if (!VERSION.test(deliveryVersion) || typeof photoCount !== 'number' || !Number.isInteger(photoCount) || photoCount < 1 || photoCount > 1_000_000 || !checksum || !CHECKSUM.test(checksum) || (qc !== null && (typeof qc !== 'object' || Array.isArray(qc)))) {
+      return finish(400, { error: 'invalid_body' });
+    }
+    const result = await deps.stageDelivery({ orderId, orderReference: reference, recipientEmail: recipient, deliveryVersion, photoCount, manifestChecksum: checksum, qc });
+    if (result.outcome === 'staged') return finish(201, { outcome: 'staged' }, typeof result['delivery_id'] === 'string' ? { kind: 'staged', deliveryId: result['delivery_id'] } : undefined);
+    if (result.outcome === 'version_exists') return finish(200, { outcome: 'version_exists' });
+    if (result.outcome === 'order_not_found') return finish(404, { error: 'order_not_found' });
+    return finish(409, { outcome: result.outcome });
   }
+
+  if (endpoint === 'decision-outcome') {
+    const outcome = text(json['outcome']);
+    const decisionNonce = json['nonce'] === undefined || json['nonce'] === null ? null : text(json['nonce']);
+    const reason = json['reason'] === undefined || json['reason'] === null ? null : text(json['reason']);
+    if (deliveryVersion === null) return finish(404, { error: 'delivery_not_found' });
+    if (!outcome || outcome.length > 64 || (json['nonce'] != null && (decisionNonce === null || decisionNonce.length > 128)) || (json['reason'] != null && reason === null)) return finish(400, { error: 'invalid_body' });
+    const result = await deps.recordDecisionOutcome({ orderId, deliveryVersion, nonce: decisionNonce, outcome, reason: reason === null ? null : reason.slice(0, 1000) });
+    if (result.outcome === 'recorded') return finish(200, { outcome: 'recorded' }, result['invalidated'] === true ? { kind: 'approval_refused', orderId, deliveryVersion } : undefined);
+    return finish(404, { error: result.outcome === 'order_not_found' ? 'order_not_found' : 'delivery_not_found' });
+  }
+
+  const delivery = deliveryVersion === null ? null : await deps.loadDelivery(orderId, deliveryVersion);
+  const packageId = text(json['masv_package_id']);
 
   if (endpoint === 'dispatched') {
-    const body = dispatchedBody.safeParse(json);
-    if (!body.success) return finish(400, { error: 'invalid_body' });
-    const delivery = await deps.loadDelivery(orderId, body.data.delivery_version);
-    if (!delivery) return finish(404, { outcome: 'delivery_not_found' });
-    // A transfer is only accepted against an owner approval that still verifies. A repeat report of a
-    // transfer already recorded goes to the database, which answers with the original result.
-    if (delivery.status !== 'dispatched' && delivery.status !== 'downloaded') {
-      if (delivery.status !== 'approved') return finish(409, { outcome: 'not_approved', status: delivery.status });
-      if (!(await approvalIsValid(delivery, deps.verifyApprovalSignature))) return finish(409, { outcome: 'approval_invalid' });
-    }
-    return fromRpc(await deps.markDispatched({ orderId, deliveryVersion: body.data.delivery_version, approvalNonce: body.data.approval_nonce, manifestChecksum: body.data.manifest_checksum, masvPackageId: body.data.masv_package_id, masvTransferId: body.data.masv_transfer_id ?? null }));
+    if (!delivery || deliveryVersion === null) return finish(404, { outcome: 'delivery_not_found' });
+    if (delivery.status === 'dispatched' || delivery.status === 'downloaded') return finish(200, { outcome: 'already_dispatched' });
+    const approvalNonce = text(json['approval_nonce']);
+    const checksum = text(json['manifest_checksum']);
+    // Only the owner's approval of exactly this version and file list allows a transfer to be recorded.
+    if (delivery.status !== 'approved' || !approvalNonce || !UUID.test(approvalNonce) || !checksum) return finish(409, { outcome: 'not_approved' });
+    if (!packageId || !MASV_ID.test(packageId)) return finish(400, { error: 'invalid_body' });
+    const transferId = text(json['masv_transfer_id']);
+    const result = await deps.markDispatched({ orderId, deliveryVersion, approvalNonce: approvalNonce.toLowerCase(), manifestChecksum: checksum, masvPackageId: packageId, masvTransferId: transferId && MASV_ID.test(transferId) ? transferId : null });
+    if (result.outcome === 'dispatched') return finish(200, { outcome: 'dispatched' }, { kind: 'dispatched', orderId });
+    if (result.outcome === 'already_dispatched') return finish(200, { outcome: 'already_dispatched' });
+    if (result.outcome === 'delivery_not_found') return finish(404, { outcome: 'delivery_not_found' });
+    return finish(409, { outcome: result.outcome === 'package_in_use' ? 'package_in_use' : 'not_approved' });
   }
 
-  const body = downloadedBody.safeParse(json);
-  if (!body.success) return finish(400, { error: 'invalid_body' });
-  const event = body.data.download_event;
-  return fromRpc(await deps.markDownloaded({ orderId, deliveryVersion: body.data.delivery_version, masvPackageId: body.data.masv_package_id, evidence: { source: event.source, event_id: event.event_id ?? null, downloaded_at: event.downloaded_at } }));
+  // downloaded: the only report that completes an order, and only with evidence that came from MASV itself.
+  if (!delivery || deliveryVersion === null || (delivery.status !== 'dispatched' && delivery.status !== 'downloaded')) return finish(409, { outcome: 'not_dispatched' });
+  if (delivery.masvPackageId !== packageId || packageId === null) return finish(409, { outcome: 'package_mismatch' });
+  const event = json['download_event'];
+  const source = event && typeof event === 'object' && !Array.isArray(event) ? (event as Body)['source'] : undefined;
+  if (source !== 'masv_webhook' && source !== 'masv_api') return finish(400, { error: 'invalid_source' });
+  if (delivery.status === 'downloaded') return finish(200, { outcome: 'already_downloaded' });
+  const result = await deps.markDownloaded({ orderId, deliveryVersion, masvPackageId: packageId, evidence: event });
+  if (result.outcome === 'downloaded' || result.outcome === 'already_downloaded') return finish(200, { outcome: result.outcome });
+  return finish(409, { outcome: result.outcome === 'package_mismatch' ? 'package_mismatch' : 'not_dispatched' });
 }

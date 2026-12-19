@@ -22,8 +22,8 @@ export type ConnectionFacts = {
   uploadsConfirmed: number;
 };
 
-/** Set to true only once the website speaks the engine's own request format and its shared tests pass. */
-export const ENGINE_CONTRACT_MATCHED = false;
+/** True since 19 December 2026: the website reproduces every value in the engine's website_contract.json (see src/test/engine-contract.test.ts). */
+export const ENGINE_CONTRACT_MATCHED = true;
 
 const seen = (count: number, active: string, ready: string): Pick<Connection, 'state' | 'detail'> => (count > 0 ? { state: 'Active', detail: active } : { state: 'Ready', detail: ready });
 
