@@ -6,15 +6,16 @@ import { ArrowUpRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { AdminError, AdminHeading, AdminNotFound, ConfirmDelete, formatDate, PaymentBadge, WorkflowBadge, WorkflowSteps } from '@/components/admin-ui';
+import { DeliveryReview } from '@/components/delivery-review';
 import { supabase } from '@/integrations/supabase/client';
 import type { TablesUpdate } from '@/integrations/supabase/types';
 import { resendOrderEmail } from '@/lib/admin-order-emails.functions';
-import { notesQuery, orderQuery, saveErrorMessage, type OrderRow } from '@/lib/admin-queries';
+import { deliveriesQuery, notesQuery, orderQuery, saveErrorMessage, type OrderRow } from '@/lib/admin-queries';
 import { formatPence, isPaymentStatus, isWorkflowStatus, normaliseLink, paymentLabels, paymentStatuses, statusTimestamps, workflowLabels, workflowStatuses } from '@/lib/order-workflow';
 
 export const Route = createFileRoute('/_authenticated/admin/orders/$orderId')({
   loader: async ({ context, params }) => {
-    await Promise.all([context.queryClient.ensureQueryData(orderQuery(params.orderId)), context.queryClient.ensureQueryData(notesQuery(params.orderId))]);
+    await Promise.all([context.queryClient.ensureQueryData(orderQuery(params.orderId)), context.queryClient.ensureQueryData(notesQuery(params.orderId)), context.queryClient.ensureQueryData(deliveriesQuery(params.orderId))]);
   },
   head: () => ({ meta: [{ title: 'Order | ORVELL Admin' }, { name: 'robots', content: 'noindex, nofollow' }] }),
   component: OrderDetail,
@@ -36,6 +37,7 @@ function OrderDetail() {
       <div className="admin-columns admin-columns-detail">
         <OrderForm key={order.updated_at} order={order} />
         <div className="admin-stack">
+          <DeliveryReview orderId={order.id} />
           <OrderSummary order={order} />
           <OrderEmails order={order} />
           <InternalNotes orderId={order.id} />

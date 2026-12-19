@@ -12,7 +12,7 @@ export const Route = createFileRoute('/_authenticated/admin')({
   beforeLoad: async ({ context }) => {
     const { data, error } = await supabase.rpc('has_role', { _user_id: context.user.id, _role: 'admin' });
     if (error) throw error;
-    if (data !== true) throw redirect({ to: '/no-access' });
+    if (data !== true) throw redirect({ to: '/account' });
   },
   head: () => ({ meta: [{ title: 'Admin | ORVELL Studio' }, { name: 'robots', content: 'noindex, nofollow' }] }),
   component: AdminLayout,

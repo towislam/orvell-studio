@@ -1,12 +1,12 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { AdminError, AdminHeading, AdminNotFound, formatDate, PaymentBadge, WorkflowBadge } from '@/components/admin-ui';
-import { ordersQuery, paymentExceptionsQuery } from '@/lib/admin-queries';
+import { ordersQuery, paymentExceptionsQuery, reviewQueueQuery } from '@/lib/admin-queries';
 import { formatPence, summariseOrders, workflowLabels, workflowStatuses } from '@/lib/order-workflow';
 
 export const Route = createFileRoute('/_authenticated/admin/')({
   loader: async ({ context }) => {
-    await Promise.all([context.queryClient.ensureQueryData(ordersQuery()), context.queryClient.ensureQueryData(paymentExceptionsQuery())]);
+    await Promise.all([context.queryClient.ensureQueryData(ordersQuery()), context.queryClient.ensureQueryData(paymentExceptionsQuery()), context.queryClient.ensureQueryData(reviewQueueQuery())]);
   },
   head: () => ({ meta: [{ title: 'Overview | ORVELL Admin' }, { name: 'robots', content: 'noindex, nofollow' }] }),
   component: Overview,
@@ -17,6 +17,7 @@ export const Route = createFileRoute('/_authenticated/admin/')({
 function Overview() {
   const { data: orders } = useSuspenseQuery(ordersQuery());
   const { data: exceptions } = useSuspenseQuery(paymentExceptionsQuery());
+  const { data: reviewQueue } = useSuspenseQuery(reviewQueueQuery());
   const openExceptions = exceptions.filter((item) => item.status === 'open').length;
   const summary = summariseOrders(orders);
   const stats = [
@@ -32,6 +33,20 @@ function Overview() {
       <AdminHeading eyebrow="Dashboard" title="Overview" />
       {openExceptions > 0 && (
         <p className="admin-alert" role="alert">{openExceptions} paid {openExceptions === 1 ? 'payment has' : 'payments have'} not become an order. <Link to="/admin/payment-exceptions" className="admin-ref">Review payment exceptions</Link></p>
+      )}
+      {reviewQueue.length > 0 && (
+        <section className="admin-panel mb-7" aria-labelledby="qc-queue-heading">
+          <h2 id="qc-queue-heading">Ready for QC</h2>
+          <p className="admin-muted">Finished deliveries waiting for your decision. Nothing is released until you approve it.</p>
+          <ul className="admin-recent">
+            {reviewQueue.map((item) => (
+              <li key={item.id}>
+                <div><Link to="/admin/orders/$orderId" params={{ orderId: item.order_id }} className="admin-ref">{item.order?.order_reference ?? 'Order'}</Link><p>Version {item.delivery_version} · {item.photo_count.toLocaleString('en-GB')} photographs · handed in {formatDate(item.staged_at, true)}</p></div>
+                <span className="admin-badge" data-tone="alert">Ready for QC</span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       <dl className="admin-stats">
         {stats.map((stat) => (

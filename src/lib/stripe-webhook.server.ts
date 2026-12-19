@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
+import { alertOwner, ensurePhotographerAccount } from '@/lib/notifications.server';
 import { sendOrderEmailsFor } from '@/lib/order-emails.server';
 import { processCheckoutSession, safeErrorText, type ProcessDeps, type WebhookDeps } from '@/lib/stripe-webhook';
 
@@ -50,6 +51,7 @@ function createProcessDeps(): ProcessDeps {
     },
     async onOrderCreated(orderId) {
       await sendOrderEmailsFor(orderId, ['confirmation', 'admin'], 'order_created');
+      await ensurePhotographerAccount(orderId);
     },
     async recordPaidException(exception) {
       const { error } = await supabaseAdmin.rpc('record_stripe_payment_exception', {
@@ -63,6 +65,7 @@ function createProcessDeps(): ProcessDeps {
         p_reason: exception.reason,
       });
       if (error) throw new Error(`payment exception could not be recorded: ${error.code}`);
+      await alertOwner(`payment-${exception.sessionId}`, 'A paid payment has not become an order', 'Stripe confirmed a payment that could not be turned into an order. It is listed under Payment Exceptions, where you can reprocess it.', '/admin/payment-exceptions', 'Review payment exceptions');
     },
   };
 }

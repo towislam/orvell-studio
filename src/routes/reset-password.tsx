@@ -42,7 +42,7 @@ function ResetPassword() {
       setError(updateError.message || 'Your password could not be saved. Please try again.');
       return;
     }
-    await navigate({ to: '/admin', replace: true });
+    await navigate({ to: '/account', replace: true });
   }
 
   return (

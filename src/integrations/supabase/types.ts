@@ -504,6 +504,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      link_photographer_account: {
+        Args: { p_photographer_id: string }
+        Returns: string
+      }
       record_stripe_payment_exception: {
         Args: {
           p_amount_pence: number

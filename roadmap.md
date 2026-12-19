@@ -17,3 +17,8 @@
 - [x] Refund & Cancellation Policy page added at /refund-policy with a footer link, using the owner's wording. Terms & Conditions page waits on the owner's text.
 - [x] Privacy Policy page added at /privacy-policy (20 sections, owner wording) with a footer link and links from the Terms; waits on the owner's review and publish.
 - [ ] Order emails: published to orvellstudio.com on 13 December 2026 and checked on the live dashboard with a temporary test order (deleted). Waiting only on the first real paid order to confirm the automatic send.
+- [x] Owner QC: Ready for QC list, Approve / Reject / Withdraw on the order page, order status follows the decision; checked in preview with temporary records (deleted). Unpublished.
+- [x] Connections list shows Active / Ready / Pending from real records. Unpublished.
+- [ ] Photographer accounts: automatic account after first paid order and a private orders page are built; not yet seen with a real photographer sign-in. Unpublished; four new emails (ready for QC, delivery sent, account ready, alert) wait on the owner's wording review.
+- [ ] Mac mini engine link: waits on the engine's website_contract.json and website.py (never received) and on the engine's shared key being added; the website still speaks its earlier request format.
+- [ ] MASV: waits on the owner's MASV details (portal, API access, notification access from MASV support) and approval of the upload-invitation plan.

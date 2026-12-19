@@ -1,17 +1,18 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import type { Json } from '@/integrations/supabase/types';
 import { deliveryPublicKeyHex, verifyApproval } from '@/lib/delivery-approval';
+import { alertOwner, notifyDeliverySent, notifyDeliveryStaged } from '@/lib/notifications.server';
 import { handleEngineRequest, type DeliveryRecord, type EngineDeps, type PendingDelivery, type RpcResult, type StoredResponse } from '@/lib/engine-api';
 
-const DELIVERY_SELECT = 'id, order_id, delivery_version, photo_count, manifest_checksum, recipient_email, status, staged_at, rejection_reason, rejected_at, approved_at, approval_nonce, approval_payload, approval_signature, order:orders!inner(order_reference, photographer:photographers!inner(email))';
+export const DELIVERY_SELECT = 'id, order_id, delivery_version, photo_count, manifest_checksum, recipient_email, status, staged_at, rejection_reason, rejected_at, approved_at, approval_nonce, approval_payload, approval_signature, order:orders!inner(order_reference, photographer:photographers!inner(email))';
 
-type Row = {
+export type DeliveryRow = {
   id: string; order_id: string; delivery_version: string; photo_count: number; manifest_checksum: string; recipient_email: string; status: string; staged_at: string;
   rejection_reason: string | null; rejected_at: string | null; approved_at: string | null; approval_nonce: string | null; approval_payload: string | null; approval_signature: string | null;
   order: { order_reference: string; photographer: { email: string } };
 };
 
-const toRecord = (row: Row): DeliveryRecord => ({
+export const toRecord = (row: DeliveryRow): DeliveryRecord => ({
   id: row.id, orderId: row.order_id, orderReference: row.order.order_reference, deliveryVersion: row.delivery_version, photoCount: row.photo_count, manifestChecksum: row.manifest_checksum,
   recipientEmail: row.recipient_email, registeredEmail: row.order.photographer.email, status: row.status, stagedAt: row.staged_at, rejectionReason: row.rejection_reason, rejectedAt: row.rejected_at,
   approvedAt: row.approved_at, approvalNonce: row.approval_nonce, approvalPayload: row.approval_payload, approvalSignature: row.approval_signature,
@@ -41,7 +42,7 @@ export function createEngineDeps(): EngineDeps {
     },
     findIdempotent,
     async saveIdempotent(key, orderId, response) {
-      const { error } = await supabaseAdmin.from('engine_idempotency_keys').insert({ key, order_id: orderId, http_method: response.method, endpoint: response.endpoint, request_body_hash: response.bodyHash, response_status: response.status, response_body: response.body as Json });
+      const { error } = await supabaseAdmin.from('engine_idempotency_keys').insert({ key, order_id: orderId, http_method: response.method, endpoint: response.endpoint, request_body_hash: response.bodyHash, response_status: response.status, response_body: response.body as NonNullable<Json> });
       if (!error) return response;
       // Another delivery of the same key finished first; its response is the one that stands.
       if (error.code === '23505') {
@@ -57,7 +58,7 @@ export function createEngineDeps(): EngineDeps {
     async listPending() {
       const { data, error } = await supabaseAdmin.from('order_deliveries').select(DELIVERY_SELECT).in('status', ['staged', 'approved', 'rejected']).order('staged_at', { ascending: false }).limit(500);
       if (error) throw new Error(`pending deliveries lookup failed: ${error.code}`);
-      const rows = (data as unknown as Row[]).map(toRecord);
+      const rows = (data as unknown as DeliveryRow[]).map(toRecord);
       const rejectedOrders = [...new Set(rows.filter((row) => row.status === 'rejected').map((row) => row.orderId))];
       // A rejection is only reported while it is still the newest version of its order.
       const newest = new Map<string, string>();
@@ -71,7 +72,7 @@ export function createEngineDeps(): EngineDeps {
     async loadDelivery(orderId, deliveryVersion) {
       const { data, error } = await supabaseAdmin.from('order_deliveries').select(DELIVERY_SELECT).eq('order_id', orderId).eq('delivery_version', deliveryVersion).maybeSingle();
       if (error) throw new Error(`delivery lookup failed: ${error.code}`);
-      return data ? toRecord(data as unknown as Row) : null;
+      return data ? toRecord(data as unknown as DeliveryRow) : null;
     },
     async markDispatched(input) {
       // The optional transfer reference is nullable in the database; the generated argument type is not.
@@ -97,9 +98,17 @@ export async function respondToEngine(request: Request): Promise<Response> {
     const line = JSON.stringify({ method: request.method, status: result.status, ...result.log });
     if (result.status >= 400) console.warn('[engine-api]', line);
     else console.info('[engine-api]', line);
+    // A first-time result only: a repeated request never sends a second email.
+    if (!result.log.replayed && result.log.outcome === 'staged') {
+      const deliveryId = (result.body as { delivery_id?: unknown } | null)?.delivery_id;
+      if (typeof deliveryId === 'string') await notifyDeliveryStaged(deliveryId);
+    }
+    if (!result.log.replayed && result.log.outcome === 'dispatched' && result.log.order_id) await notifyDeliverySent(result.log.order_id);
     return Response.json(result.body, { status: result.status, headers });
   } catch (error) {
     console.error('[engine-api]', JSON.stringify({ method: request.method, status: 500, outcome: 'processing_failed', error: error instanceof Error ? error.message.slice(0, 200) : 'unknown' }));
+    // At most one alert an hour, however often the engine retries.
+    await alertOwner(`engine-${new Date().toISOString().slice(0, 13)}`, 'The production engine connection reported a failure', 'A request from the production engine could not be processed. The engine will try again by itself; if this repeats, check the order it was working on.', '/admin/orders', 'Open orders');
     return Response.json({ error: 'processing_failed' }, { status: 500, headers });
   }
 }

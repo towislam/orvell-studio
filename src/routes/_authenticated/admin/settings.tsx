@@ -4,27 +4,22 @@ import { toast } from 'sonner';
 import { AdminError, AdminHeading } from '@/components/admin-ui';
 import { Switch } from '@/components/ui/switch';
 import { supabase } from '@/integrations/supabase/client';
-import { adminSettingsQuery, saveErrorMessage } from '@/lib/admin-queries';
+import { adminSettingsQuery, connectionsQuery, saveErrorMessage } from '@/lib/admin-queries';
 
 export const Route = createFileRoute('/_authenticated/admin/settings')({
-  loader: ({ context }) => context.queryClient.ensureQueryData(adminSettingsQuery()),
+  loader: async ({ context }) => {
+    await Promise.all([context.queryClient.ensureQueryData(adminSettingsQuery()), context.queryClient.ensureQueryData(connectionsQuery())]);
+  },
   errorComponent: AdminError,
   head: () => ({ meta: [{ title: 'Settings | ORVELL Admin' }, { name: 'robots', content: 'noindex, nofollow' }] }),
   component: Settings,
 });
 
-const connections: { name: string; state: 'Active' | 'Pending'; detail: string }[] = [
-  { name: 'Database and sign-in', state: 'Active', detail: 'Orders, photographers, notes and your administrator account.' },
-  { name: 'Website enquiry form', state: 'Active', detail: 'Enquiries are saved and shown under Messages.' },
-  { name: 'Stripe payment links on the website', state: 'Active', detail: 'Each package button opens its Stripe checkout page.' },
-  { name: 'Stripe payment recording', state: 'Pending', detail: 'Payments do not create or update orders automatically.' },
-  { name: 'MASV file transfers', state: 'Pending', detail: 'Upload and delivery links are pasted into orders by hand.' },
-  { name: 'Order emails', state: 'Pending', detail: 'Customer confirmations and new order notifications are built and a test send succeeded; waiting on a first real order.' },
-  { name: 'Photographer sign-in', state: 'Pending', detail: 'Photographers cannot sign in to see their own orders yet.' },
-];
+const stateTone = { Active: 'done', Ready: 'progress', Pending: 'wait' } as const;
 
 function Settings() {
   const { user } = Route.useRouteContext();
+  const { data: connections } = useSuspenseQuery(connectionsQuery());
   return (
     <>
       <AdminHeading eyebrow="Workspace" title="Settings" />
@@ -40,7 +35,8 @@ function Settings() {
             <h2 id="access-heading">Access</h2>
             <ul className="admin-list">
               <li>Only accounts with the administrator role can open this workspace or read its records.</li>
-              <li>The sign-in page has no registration form; accounts are created by the studio.</li>
+              <li>The sign-in page has no registration form. A photographer’s account is created automatically for the email used at checkout, after their first paid order.</li>
+              <li>Photographers see only their own orders.</li>
               <li>Administrator roles cannot be granted from the website.</li>
               <li>Internal notes are visible to administrators only.</li>
             </ul>
@@ -48,9 +44,10 @@ function Settings() {
         </div>
         <section className="admin-panel" aria-labelledby="connections-heading">
           <h2 id="connections-heading">Connections</h2>
+          <p className="admin-muted">Active means it has been seen working with a real record. Ready means it is built and set up but has not handled a real record yet. Pending means something is still missing.</p>
           <ul className="admin-connections">
             {connections.map((item) => (
-              <li key={item.name}><div><p className="admin-pending-title">{item.name}</p><p className="admin-muted">{item.detail}</p></div><span className="admin-badge" data-tone={item.state === 'Active' ? 'done' : 'wait'}>{item.state}</span></li>
+              <li key={item.name}><div><p className="admin-pending-title">{item.name}</p><p className="admin-muted">{item.detail}</p></div><span className="admin-badge" data-tone={stateTone[item.state]}>{item.state}</span></li>
             ))}
           </ul>
         </section>

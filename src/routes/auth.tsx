@@ -5,7 +5,7 @@ import { PageHeading } from '@/components/studio-layout';
 import { supabase } from '@/integrations/supabase/client';
 import { emailLinkOrigin } from '@/lib/site-url';
 
-// Sign-in only: accounts are created by the studio, so this page has no registration form.
+// Sign-in only: accounts are created by the studio or automatically after a paid order, so this page has no registration form.
 export const Route = createFileRoute('/auth')({
   head: () => ({ meta: [{ title: 'Sign In | ORVELL Studio' }, { name: 'description', content: 'Private sign-in for ORVELL Studio.' }, { name: 'robots', content: 'noindex, nofollow' }] }),
   component: Auth,
@@ -20,7 +20,7 @@ function Auth() {
 
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => {
-      if (data.session) void navigate({ to: '/admin', replace: true });
+      if (data.session) void navigate({ to: '/account', replace: true });
     });
   }, [navigate]);
 
@@ -43,7 +43,7 @@ function Auth() {
       setError('The email or password is incorrect.');
       return;
     }
-    await navigate({ to: '/admin', replace: true });
+    await navigate({ to: '/account', replace: true });
   }
 
   function switchMode(next: 'signin' | 'forgot') {
@@ -62,6 +62,7 @@ function Auth() {
           {error && <p className="form-wide text-sm text-destructive" role="alert">{error}</p>}
           {notice && <p className="form-wide privacy-note" role="status">{notice}</p>}
           <div className="form-wide"><Button type="submit" className="studio-button" disabled={busy}>{busy ? 'Please wait…' : mode === 'signin' ? 'Sign In' : 'Send Link'}</Button></div>
+          {mode === 'signin' && <p className="form-wide privacy-note">Placed an order? Your account uses the email you paid with. Choose the link below to set your password the first time.</p>}
           <p className="form-wide privacy-note">
             <button type="button" className="underline underline-offset-4" onClick={() => switchMode(mode === 'signin' ? 'forgot' : 'signin')}>{mode === 'signin' ? 'Forgot or need to set your password?' : 'Back to sign in'}</button>
           </p>

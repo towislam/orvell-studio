@@ -3,7 +3,7 @@ export const deliveryStatuses = ['staged', 'approved', 'rejected', 'superseded',
 export type DeliveryStatus = (typeof deliveryStatuses)[number];
 
 export const deliveryLabels: Record<DeliveryStatus, string> = {
-  staged: 'Waiting for your review',
+  staged: 'Ready for QC',
   approved: 'Approved, waiting to send',
   rejected: 'Rejected',
   superseded: 'Superseded',

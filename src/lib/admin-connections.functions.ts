@@ -1,0 +1,35 @@
+import { createServerFn } from '@tanstack/react-start';
+import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import { connectionStatuses } from '@/lib/connection-status';
+
+// Reads counts and whether keys exist (never their values) for the Connections list. Administrators only.
+export const getConnectionStatuses = createServerFn({ method: 'GET' })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data: isAdmin, error } = await context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'admin' });
+    if (error || isAdmin !== true) throw new Error('Forbidden');
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const total = async (query: PromiseLike<{ count: number | null; error: unknown }>) => {
+      const { count, error: countError } = await query;
+      if (countError) throw new Error('Connection status could not be loaded.');
+      return count ?? 0;
+    };
+    const head = { count: 'exact', head: true } as const;
+    const [enquiries, paidStripeOrders, confirmationsSent, linkedPhotographers, deliveriesStaged, deliveriesDecided, deliveriesSent] = await Promise.all([
+      total(supabaseAdmin.from('contact_submissions').select('id', head)),
+      total(supabaseAdmin.from('orders').select('id', head).eq('payment_status', 'paid').not('stripe_payment_reference', 'is', null)),
+      total(supabaseAdmin.from('orders').select('id', head).not('confirmation_email_sent_at', 'is', null)),
+      total(supabaseAdmin.from('photographers').select('id', head).not('user_id', 'is', null)),
+      total(supabaseAdmin.from('order_deliveries').select('id', head)),
+      total(supabaseAdmin.from('order_deliveries').select('id', head).in('status', ['approved', 'rejected', 'dispatched', 'downloaded'])),
+      total(supabaseAdmin.from('order_deliveries').select('id', head).in('status', ['dispatched', 'downloaded'])),
+    ]);
+    const has = (name: string) => Boolean(process.env[name]);
+    return connectionStatuses({
+      stripeConfigured: has('STRIPE_SECRET_KEY') && has('STRIPE_WEBHOOK_SECRET'),
+      emailConfigured: has('LOVABLE_API_KEY'),
+      signingKeyConfigured: has('DELIVERY_SIGNING_PRIVATE_KEY'),
+      engineKeyConfigured: has('ENGINE_API_SECRET'),
+      enquiries, paidStripeOrders, confirmationsSent, linkedPhotographers, deliveriesStaged, deliveriesDecided, deliveriesSent,
+    });
+  });

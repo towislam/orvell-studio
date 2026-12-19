@@ -2,6 +2,7 @@ import { queryOptions } from '@tanstack/react-query';
 import { notFound } from '@tanstack/react-router';
 import { supabase } from '@/integrations/supabase/client';
 import type { Tables } from '@/integrations/supabase/types';
+import { getConnectionStatuses } from './admin-connections.functions';
 import { listEnquiries } from './admin-messages.functions';
 
 // Every read here runs as the signed-in user, so the database's own access rules decide what comes back.
@@ -87,3 +88,33 @@ export const adminSettingsQuery = () =>
       return data;
     },
   });
+
+export type DeliveryRow = Pick<Tables<'order_deliveries'>, 'id' | 'order_id' | 'delivery_version' | 'photo_count' | 'manifest_checksum' | 'recipient_email' | 'status' | 'rejection_reason' | 'staged_at' | 'approved_at' | 'rejected_at' | 'dispatched_at' | 'downloaded_at'>;
+const DELIVERY_COLUMNS = 'id, order_id, delivery_version, photo_count, manifest_checksum, recipient_email, status, rejection_reason, staged_at, approved_at, rejected_at, dispatched_at, downloaded_at';
+
+/** Every version handed in for one order, newest first. */
+export const deliveriesQuery = (orderId: string) =>
+  queryOptions({
+    queryKey: ['admin', 'deliveries', orderId],
+    queryFn: async (): Promise<DeliveryRow[]> => {
+      if (!UUID.test(orderId)) return [];
+      const { data, error } = await supabase.from('order_deliveries').select(DELIVERY_COLUMNS).eq('order_id', orderId).order('staged_at', { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+
+export type ReviewItem = Pick<DeliveryRow, 'id' | 'order_id' | 'delivery_version' | 'photo_count' | 'staged_at'> & { order: { order_reference: string } | null };
+
+/** Deliveries waiting for the owner's quality check, oldest first. */
+export const reviewQueueQuery = () =>
+  queryOptions({
+    queryKey: ['admin', 'deliveries', 'review-queue'],
+    queryFn: async (): Promise<ReviewItem[]> => {
+      const { data, error } = await supabase.from('order_deliveries').select('id, order_id, delivery_version, photo_count, staged_at, order:orders(order_reference)').eq('status', 'staged').order('staged_at').limit(200);
+      if (error) throw error;
+      return data;
+    },
+  });
+
+export const connectionsQuery = () => queryOptions({ queryKey: ['admin', 'connections'], queryFn: () => getConnectionStatuses() });
