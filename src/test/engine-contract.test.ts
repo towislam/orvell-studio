@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { approvalKeyInfo, canonicalJson, signDecision, verifyDecision, type DecisionPayload } from '@/lib/delivery-approval';
-import { handleEngineRequest, type ChangeRow, type EngineDeps, type StoredResponse } from '@/lib/engine-api';
-import { engineIdempotencyKey, requestCanonical, responseCanonical, sha256Hex, signEngineRequest, signEngineResponse } from '@/lib/engine-auth';
+import { ENGINE_WORKFLOW_STATUS, handleEngineRequest, toEngineWorkflowStatus, type ChangeRow, type EngineDeps, type StoredResponse } from '@/lib/engine-api';
+import { engineIdempotencyKey, hmacSha256Hex, requestCanonical, responseCanonical, sha256Hex, signEngineRequest, signEngineResponse } from '@/lib/engine-auth';
 
 // The engine's own contract file. Every key in it is a public test value and is used nowhere else.
 const contract = JSON.parse(readFileSync('src/test/fixtures/website_contract.json', 'utf8')) as {
@@ -18,6 +18,14 @@ describe('Engine contract vectors, byte for byte', () => {
     const v = contract.request_signature;
     expect(requestCanonical({ method: v.method, path: v.path, timestamp: v.timestamp, nonce: v.nonce, bodyHash: await sha256Hex(v.body_utf8) })).toBe(v.canonical);
     expect(await signEngineRequest(v.key_utf8, { method: v.method, path: v.path, timestamp: v.timestamp, nonce: v.nonce, body: v.body_utf8 })).toBe(v.expected_header);
+  });
+  it('uses the Keychain key as the literal text of its 64 hex characters, never hex-decoded', async () => {
+    const keyText = 'ab'.repeat(32);
+    const asText = await hmacSha256Hex(keyText, 'm');
+    const key = await crypto.subtle.importKey('raw', hexBytes(keyText), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const decoded = Array.from(new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode('m'))), (b) => b.toString(16).padStart(2, '0')).join('');
+    expect(asText).toBe('556c09bf8cf33ce4320ca61b36c2e6292bc28f9ed9bc8de770455896d9f419e0'); // Python: hmac.new(key_text.encode('utf-8'), b'm', sha256)
+    expect(asText).not.toBe(decoded);
   });
   it('response signature', async () => {
     const v = contract.response_signature;
@@ -59,7 +67,7 @@ function world() {
   const stored = new Map<string, StoredResponse>();
   const calls: string[] = [];
   const find = (version: string) => deliveries.find((item) => item.version === version);
-  const rows: ChangeRow[] = [1, 2, 3].map((n) => ({ order_id: `0f4f1c2e-7302-4a6b-9c1d-00000000000${n}`, changed_at: `2026-12-19T10:00:0${n}.000Z` }));
+  const rows: ChangeRow[] = [1, 2, 3].map((n) => ({ order_id: `0f4f1c2e-7302-4a6b-9c1d-00000000000${n}`, changed_at: `2026-12-19T10:00:0${n}.000Z`, workflow_status: n === 3 ? 'completed' : 'awaiting_file_upload' }));
   const deps: EngineDeps = {
     secret: KEY, now: NOW,
     claimNonce: async (nonce) => !nonces.has(nonce) && Boolean(nonces.add(nonce)),
@@ -141,6 +149,14 @@ describe('Order feed and contact', () => {
     // Nothing new: the cursor is handed back unchanged.
     expect(((await send('POST', 'orders/changes', { after: second.next })).body as { next: unknown }).next).toEqual(second.next);
     expect((await send('POST', 'orders/changes', { limit: 101 })).body).toEqual({ error: 'invalid_limit' });
+  });
+  it('names order statuses the way the engine does, without changing the website status', async () => {
+    expect(toEngineWorkflowStatus('awaiting_file_upload')).toBe('awaiting_upload');
+    expect([toEngineWorkflowStatus('delivered'), toEngineWorkflowStatus('completed')]).toEqual(['delivered', 'completed']);
+    expect(Object.keys(ENGINE_WORKFLOW_STATUS)).toHaveLength(8);
+    const { send } = world();
+    const feed = (await send('POST', 'orders/changes', { after: null, limit: 100 })).body as { orders: ChangeRow[] };
+    expect(feed.orders.map((order) => order['workflow_status'])).toEqual(['awaiting_upload', 'awaiting_upload', 'completed']);
   });
   it('releases a customer email for paid orders only', async () => {
     const { send } = world();

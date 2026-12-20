@@ -1,3 +1,4 @@
+import type { WorkflowStatus } from '@/lib/order-workflow';
 import { authenticateEngineRequest, ENGINE_MAX_BODY_BYTES, ENGINE_PREFIX, splitRawUrl, type EngineRequest } from '@/lib/engine-auth';
 
 // Rules for the production engine API: the seven routes of the engine's contract. Pure: the database and
@@ -51,6 +52,22 @@ const VERSION = /^[1-9]\d{0,8}$/;
 const MASV_ID = /^[A-Za-z0-9_-]{1,200}$/;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/;
 const ORDER_ROUTE = new RegExp(`^${ENGINE_PREFIX}/orders/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/(contact|deliveries/stage|deliveries/decision-outcome|deliveries/dispatched|deliveries/downloaded)$`);
+// The website's order statuses as the engine names them. Only the upload stage is named differently
+// (the engine's "awaiting_upload"); every other status, including delivered and completed, is the same word.
+// The website's own statuses and workflow are unchanged; this only translates what the engine reads.
+export const ENGINE_WORKFLOW_STATUS: Record<WorkflowStatus, string> = {
+  awaiting_file_upload: 'awaiting_upload',
+  files_received: 'files_received',
+  awaiting_editing: 'awaiting_editing',
+  editing_in_progress: 'editing_in_progress',
+  quality_control: 'quality_control',
+  ready_for_delivery: 'ready_for_delivery',
+  delivered: 'delivered',
+  completed: 'completed',
+};
+export const toEngineWorkflowStatus = (status: unknown): unknown =>
+  typeof status === 'string' && Object.hasOwn(ENGINE_WORKFLOW_STATUS, status) ? ENGINE_WORKFLOW_STATUS[status as WorkflowStatus] : status;
+
 const STAGE_FIELDS = ['order_reference', 'recipient_email', 'delivery_version', 'photo_count', 'manifest_checksum', 'qc'];
 
 type Body = Record<string, unknown>;
@@ -104,7 +121,7 @@ export async function handleEngineRequest(request: EngineRequest, deps: EngineDe
     }
     // One more than asked for, only to learn whether another page exists.
     const rows = await deps.listChanges(after, limit + 1);
-    const page = rows.slice(0, limit);
+    const page = rows.slice(0, limit).map((row) => ({ ...row, workflow_status: toEngineWorkflowStatus(row['workflow_status']) }));
     const last = page[page.length - 1];
     return reply(200, { orders: page, next: last ? { changed_at: last.changed_at, order_id: last.order_id } : after, more: rows.length > limit, as_of: deps.now.toISOString() }, 'changes', 'listed');
   }
