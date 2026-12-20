@@ -65,4 +65,4 @@ use the editor.
 
 - The engine API (src/routes/api/public/engine/v1, all via respondToEngine) follows the engine's contract: src/test/fixtures/website_contract.json is authoritative and engine-contract.test.ts must reproduce it byte for byte. Rules in engine-api.ts (pure), signing in engine-auth.ts and delivery-approval.ts.
 
-- The engine's download link is secret: sealed by src/lib/download-link.ts into delivery_download_links, opened only by notifyDeliveryReady, erased after use; never in answers, logs or admin screens.
+- The engine's download link is secret: sealed by download-link.ts into delivery_download_links, opened only by notifyDeliveryReady, erased after use; never in answers, logs or admin.
