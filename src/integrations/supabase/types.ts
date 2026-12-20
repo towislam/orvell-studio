@@ -352,6 +352,8 @@ export type Database = {
           photographer_id: string
           portfolio_permission: boolean | null
           portfolio_permission_at: string | null
+          portfolio_permission_withdrawn_at: string | null
+          portfolio_permission_withdrawn_by: string | null
           project_info_submitted_at: string | null
           project_name: string | null
           stripe_payment_reference: string | null
@@ -382,6 +384,8 @@ export type Database = {
           photographer_id: string
           portfolio_permission?: boolean | null
           portfolio_permission_at?: string | null
+          portfolio_permission_withdrawn_at?: string | null
+          portfolio_permission_withdrawn_by?: string | null
           project_info_submitted_at?: string | null
           project_name?: string | null
           stripe_payment_reference?: string | null
@@ -411,6 +415,8 @@ export type Database = {
           photographer_id?: string
           portfolio_permission?: boolean | null
           portfolio_permission_at?: string | null
+          portfolio_permission_withdrawn_at?: string | null
+          portfolio_permission_withdrawn_by?: string | null
           project_info_submitted_at?: string | null
           project_name?: string | null
           stripe_payment_reference?: string | null

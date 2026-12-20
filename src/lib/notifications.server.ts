@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
+import { portfolioPermissionGranted } from '@/lib/portfolio-permission';
 import { sendTemplateEmail } from '@/lib/email-templates/send-email';
 import { CONTACT } from '@/lib/email-templates/shared';
 import { PUBLIC_SITE_ORIGIN } from '@/lib/site-url';
@@ -53,10 +54,10 @@ export async function eraseDownloadLink(deliveryId: string): Promise<void> {
 /** MASV confirmed the customer's upload: they are told their photographs have arrived. One email per invitation. */
 export async function notifyFilesReceived(orderId: string, invitationId: string): Promise<void> {
   try {
-    const { data } = await supabaseAdmin.from('orders').select('order_reference, project_name, portfolio_permission, photographer:photographers!inner(name, email)').eq('id', orderId).maybeSingle();
+    const { data } = await supabaseAdmin.from('orders').select('order_reference, project_name, portfolio_permission, portfolio_permission_withdrawn_at, photographer:photographers!inner(name, email)').eq('id', orderId).maybeSingle();
     if (!data) return;
     const customer = data.photographer;
-    await notify('files-received', customer.email, `files-received-${invitationId}`, { ...greeting(customer.name, customer.email), orderReference: data.order_reference, ...(data.project_name ? { projectName: data.project_name } : {}), ...(data.portfolio_permission === true ? { portfolioPermission: 'yes' } : {}) });
+    await notify('files-received', customer.email, `files-received-${invitationId}`, { ...greeting(customer.name, customer.email), orderReference: data.order_reference, ...(data.project_name ? { projectName: data.project_name } : {}), ...(portfolioPermissionGranted(data) ? { portfolioPermission: 'yes' } : {}) });
   } catch {
     console.error('[notifications]', JSON.stringify({ template: 'files-received', order: orderId, outcome: 'lookup_failed' }));
   }

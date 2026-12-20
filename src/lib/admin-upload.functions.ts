@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import { withdrawPortfolioPermission } from '@/lib/portfolio-permission';
 
 // Administrator actions on upload invitations. The browser names an order only; the personal link is made
 // on the server and goes straight into the customer's email, never back to the browser.
@@ -46,4 +47,14 @@ export const checkUploadPortal = createServerFn({ method: 'POST' })
     await requireAdmin(context);
     const { checkPortalWithMasv } = await import('@/lib/upload-invitations.server');
     return checkPortalWithMasv();
+  });
+
+/** Records a customer's withdrawal of portfolio and marketing permission. It can only turn a standing YES into NO. */
+export const withdrawOrderPortfolioPermission = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => order.parse(data))
+  .handler(async ({ data, context }) => {
+    const result = await withdrawPortfolioPermission(context.supabase, context.userId, data.orderId);
+    if (result.outcome === 'forbidden') throw new Error('Forbidden');
+    return result;
   });

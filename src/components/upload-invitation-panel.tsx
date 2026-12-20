@@ -3,7 +3,9 @@ import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-q
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { formatDate } from '@/components/admin-ui';
-import { issueOrderUploadInvitation, recheckOrderUploadsWithMasv, revokeOrderUploadInvitation } from '@/lib/admin-upload.functions';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+import { issueOrderUploadInvitation, recheckOrderUploadsWithMasv, revokeOrderUploadInvitation, withdrawOrderPortfolioPermission } from '@/lib/admin-upload.functions';
+import { portfolioPermissionStatus, type PermissionStatus } from '@/lib/portfolio-permission';
 import { orderUploadsQuery, type OrderRow } from '@/lib/admin-queries';
 import { invitationState, type InvitationState, type InvitationStatus } from '@/lib/upload-invitations';
 
@@ -27,6 +29,14 @@ const issueMessages: Record<string, string> = {
   failed: 'The invitation could not be created. Nothing was sent.',
 };
 
+const permissionLabels: Record<PermissionStatus, string> = { yes: 'YES', no: 'NO', withdrawn: 'NO (withdrawn)', unanswered: 'Not answered' };
+const permissionTones: Record<PermissionStatus, string> = { yes: 'done', no: 'wait', withdrawn: 'alert', unanswered: 'wait' };
+const withdrawMessages: Record<string, string> = {
+  withdrawn: 'Permission withdrawn. This order now counts as NO for portfolio and marketing use.',
+  already_withdrawn: 'Permission had already been withdrawn for this order.',
+  not_given: 'This order has no YES to withdraw.',
+};
+
 const gigabytes = (bytes: number) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(2)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`);
 
 /** The customer's upload for one order: the invitation, every attempt, and what MASV has confirmed. */
@@ -36,6 +46,8 @@ export function UploadInvitationPanel({ order }: { order: OrderRow }) {
   const issue = useServerFn(issueOrderUploadInvitation);
   const revoke = useServerFn(revokeOrderUploadInvitation);
   const recheck = useServerFn(recheckOrderUploadsWithMasv);
+  const withdraw = useServerFn(withdrawOrderPortfolioPermission);
+  const permission = portfolioPermissionStatus(order);
   const refresh = () => Promise.all([queryClient.invalidateQueries({ queryKey: ['admin', 'uploads', order.id], refetchType: 'all' }), queryClient.invalidateQueries({ queryKey: ['admin', 'orders'], refetchType: 'all' })]);
 
   const issuing = useMutation({
@@ -64,11 +76,22 @@ export function UploadInvitationPanel({ order }: { order: OrderRow }) {
     onError: () => toast.error('The check could not be run. Nothing was changed.'),
   });
 
+  const withdrawing = useMutation({
+    mutationFn: () => withdraw({ data: { orderId: order.id } }),
+    onSuccess: async (result) => {
+      await refresh();
+      const message = withdrawMessages[result.outcome];
+      if (message && result.outcome !== 'not_given') toast.success(message);
+      else toast.error(message ?? 'The withdrawal could not be saved. Nothing was changed.');
+    },
+    onError: () => toast.error('The withdrawal could not be saved. Nothing was changed.'),
+  });
+
   const current = data.invitations[0];
   const state = current ? invitationState({ status: current.status as InvitationStatus, expiresAt: current.expires_at }, new Date()) : null;
   const attempts = current ? data.attempts.filter((attempt) => attempt.invitation_id === current.id) : [];
   const pending = data.attempts.some((attempt) => attempt.status === 'started' || attempt.status === 'reported');
-  const working = issuing.isPending || revoking.isPending || checking.isPending;
+  const working = issuing.isPending || revoking.isPending || checking.isPending || withdrawing.isPending;
   const paid = order.payment_status === 'paid';
 
   return (
@@ -88,7 +111,10 @@ export function UploadInvitationPanel({ order }: { order: OrderRow }) {
             <div><dt>Wedding date</dt><dd>{formatDate(order.wedding_date)}</dd></div>
             <div><dt>Project name</dt><dd>{order.project_name || '—'}</dd></div>
             <div><dt>Editing style</dt><dd>{order.editing_style || '—'}</dd></div>
-            <div><dt>Portfolio &amp; marketing permission</dt><dd>{order.portfolio_permission === true ? `YES, given ${formatDate(order.portfolio_permission_at, true)}` : order.portfolio_permission === false ? `NO, answered ${formatDate(order.portfolio_permission_at, true)}` : 'Not answered'}</dd></div>
+            <div><dt>Portfolio &amp; marketing permission</dt><dd>{order.portfolio_permission === true ? 'YES' : order.portfolio_permission === false ? 'NO' : 'Not answered'}</dd></div>
+            {order.portfolio_permission_at && <div><dt>Customer answered</dt><dd>{formatDate(order.portfolio_permission_at, true)}</dd></div>}
+            <div><dt>Current permission status</dt><dd><span className="admin-badge" data-tone={permissionTones[permission]}>{permissionLabels[permission]}</span></dd></div>
+            {order.portfolio_permission_withdrawn_at && <div><dt>Permission withdrawn</dt><dd>{formatDate(order.portfolio_permission_withdrawn_at, true)}, recorded by an administrator</dd></div>}
             <div><dt>Project information</dt><dd>{order.project_info_submitted_at ? `Submitted ${formatDate(order.project_info_submitted_at, true)}` : 'Not submitted'}</dd></div>
           </dl>
           {attempts.length > 0 && (
@@ -106,6 +132,23 @@ export function UploadInvitationPanel({ order }: { order: OrderRow }) {
           <Button type="button" variant="outline" className="studio-button" disabled={working} onClick={() => issuing.mutate()}>{issuing.isPending ? 'Sending…' : current ? 'Issue New Invitation' : 'Issue Invitation'}</Button>
           {pending && <Button type="button" variant="outline" className="studio-button" disabled={working} onClick={() => checking.mutate()}>{checking.isPending ? 'Checking…' : 'Check with MASV'}</Button>}
           {state === 'active' && <Button type="button" variant="outline" className="studio-button" disabled={working} onClick={() => revoking.mutate()}>{revoking.isPending ? 'Cancelling…' : 'Cancel Invitation'}</Button>}
+        </div>
+      )}
+      {permission === 'yes' && (
+        <div className="admin-head-actions admin-gap">
+          <AlertDialog>
+            <AlertDialogTrigger asChild><Button type="button" variant="outline" className="studio-button" disabled={working}>{withdrawing.isPending ? 'Saving…' : 'Withdraw Permission'}</Button></AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Withdraw portfolio and marketing permission?</AlertDialogTitle>
+                <AlertDialogDescription>Use this when the customer has asked to withdraw their YES for order {order.order_reference}. The order will count as NO from now on. Their original answer and its date are kept, the withdrawal time is recorded, and it cannot be changed back here. The order, payment, delivery and files are not affected.</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Keep Permission</AlertDialogCancel>
+                <AlertDialogAction onClick={() => withdrawing.mutate()}>Withdraw Permission</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
       )}
       <p className="admin-muted admin-gap">An order is marked as received only when MASV itself reports the package as complete. The customer’s link is never shown here; it exists only in their email.</p>

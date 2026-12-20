@@ -102,7 +102,7 @@ export async function revokeInvitationForOrder(orderId: string): Promise<{ revok
 
 // ---- The customer's upload page ----------------------------------------------------------------------------
 
-const INVITATION_SELECT = 'id, order_id, status, expires_at, opened_at, order:orders!inner(id, order_reference, package_name, photograph_count, wedding_date, project_name, editing_style, portfolio_permission, style_preferences, editing_instructions, photographer:photographers!inner(email, name, business_name))';
+const INVITATION_SELECT = 'id, order_id, status, expires_at, opened_at, order:orders!inner(id, order_reference, package_name, photograph_count, wedding_date, project_name, editing_style, portfolio_permission, portfolio_permission_withdrawn_at, style_preferences, editing_instructions, photographer:photographers!inner(email, name, business_name))';
 const ATTEMPT_SELECT = 'id, masv_package_id, status, started_at, last_seen_at, reported_at';
 
 type Loaded = NonNullable<Awaited<ReturnType<typeof loadByToken>>>;
@@ -222,7 +222,7 @@ export async function viewInvitation(token: unknown): Promise<UploadView> {
     expiresAt: loaded.invitation.expires_at,
     uploadsOpen: ready.ready,
     styleOptions,
-    portfolioPermission: state === 'active' ? portfolioPermissionAnswer(order.portfolio_permission) : null,
+    portfolioPermission: state === 'active' ? (order.portfolio_permission_withdrawn_at ? 'no' : portfolioPermissionAnswer(order.portfolio_permission)) : null,
     awaitingConfirmation: loaded.attempts.some((attempt) => attempt.status === 'reported'),
     info: state === 'active' ? { weddingDate: order.wedding_date ?? '', projectName: order.project_name ?? '', editingPreferences: order.style_preferences, specialInstructions: order.editing_instructions, editingStyle: order.editing_style ?? '' } : null,
   };

@@ -113,6 +113,13 @@
       "when": 1797800613362,
       "tag": "0015_orders_portfolio_permission",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797801773480,
+      "tag": "0016_orders_portfolio_permission_withdrawal",
+      "breakpoints": true
     }
   ]
 }
