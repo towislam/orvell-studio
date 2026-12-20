@@ -1,6 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
-import { projectInfoSchema } from '@/lib/upload-invitations';
+import { portfolioPermissionSchema, projectInfoSchema } from '@/lib/upload-invitations';
 
 // The customer's upload page. There is no sign-in: the personal link in the email is the key, it is checked
 // on the server for every call, and nothing here returns another order's details.
@@ -15,10 +15,10 @@ export const getUploadInvitation = createServerFn({ method: 'POST' })
   });
 
 export const startUploadAttempt = createServerFn({ method: 'POST' })
-  .inputValidator((data) => z.object({ token, info: projectInfoSchema, fileCount: z.number().int().min(1).max(250_000), totalBytes: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER) }).parse(data))
+  .inputValidator((data) => z.object({ token, info: projectInfoSchema, portfolioPermission: portfolioPermissionSchema.optional(), fileCount: z.number().int().min(1).max(250_000), totalBytes: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER) }).parse(data))
   .handler(async ({ data }) => {
     const { startAttempt } = await import('@/lib/upload-invitations.server');
-    return startAttempt(data.token, data.info, { count: data.fileCount, bytes: data.totalBytes });
+    return startAttempt(data.token, data.info, { count: data.fileCount, bytes: data.totalBytes }, data.portfolioPermission);
   });
 
 export const keepUploadAttemptAlive = createServerFn({ method: 'POST' })

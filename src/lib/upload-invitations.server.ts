@@ -5,7 +5,7 @@ import { CONTACT } from '@/lib/email-templates/shared';
 import { MasvError, createPortalPackage, portalFormFields, portalPackageStates, resolvePortal, submitPortalForm } from '@/lib/masv.server';
 import { alertOwner, notifyFilesReceived } from '@/lib/notifications.server';
 import {
-  BACKGROUND_CHECK_BATCH, backgroundCheckCutoff, backgroundCheckInvitation, canStartAttempt, confirmOpenAttempts, editingStyleOptions, expiryFor, hasOrderReferenceField, hashInvitationToken, invitationLink, invitationState, isInvitationToken, newInvitationToken,
+  BACKGROUND_CHECK_BATCH, backgroundCheckCutoff, backgroundCheckInvitation, canStartAttempt, confirmOpenAttempts, editingStyleOptions, expiryFor, hasOrderReferenceField, portfolioPermissionAnswer, portfolioPermissionToSave, type PortfolioPermission, hashInvitationToken, invitationLink, invitationState, isInvitationToken, newInvitationToken,
   packageDescription, packageName, portalFormResponse, uploadsReadiness,
   type AttemptStatus, type BackgroundCheckOutcome, type ConfirmationResult, type InvitationState, type InvitationStatus, type OpenAttempt, type ProjectInfo, type StartRefusal,
 } from '@/lib/upload-invitations';
@@ -102,7 +102,7 @@ export async function revokeInvitationForOrder(orderId: string): Promise<{ revok
 
 // ---- The customer's upload page ----------------------------------------------------------------------------
 
-const INVITATION_SELECT = 'id, order_id, status, expires_at, opened_at, order:orders!inner(id, order_reference, package_name, photograph_count, wedding_date, project_name, editing_style, style_preferences, editing_instructions, photographer:photographers!inner(email, name, business_name))';
+const INVITATION_SELECT = 'id, order_id, status, expires_at, opened_at, order:orders!inner(id, order_reference, package_name, photograph_count, wedding_date, project_name, editing_style, portfolio_permission, style_preferences, editing_instructions, photographer:photographers!inner(email, name, business_name))';
 const ATTEMPT_SELECT = 'id, masv_package_id, status, started_at, last_seen_at, reported_at';
 
 type Loaded = NonNullable<Awaited<ReturnType<typeof loadByToken>>>;
@@ -180,6 +180,8 @@ export type UploadView =
       info: { weddingDate: string; projectName: string; editingPreferences: string; specialInstructions: string; editingStyle: string } | null;
       /** The editing styles the MASV portal form offers; the customer picks one when there are any. */
       styleOptions: string[];
+      /** The portfolio and marketing answer already on the order; null until the customer has chosen. */
+      portfolioPermission: PortfolioPermission | null;
     };
 
 /** What the upload page shows for a link. An unknown link reveals nothing. */
@@ -220,18 +222,19 @@ export async function viewInvitation(token: unknown): Promise<UploadView> {
     expiresAt: loaded.invitation.expires_at,
     uploadsOpen: ready.ready,
     styleOptions,
+    portfolioPermission: state === 'active' ? portfolioPermissionAnswer(order.portfolio_permission) : null,
     awaitingConfirmation: loaded.attempts.some((attempt) => attempt.status === 'reported'),
     info: state === 'active' ? { weddingDate: order.wedding_date ?? '', projectName: order.project_name ?? '', editingPreferences: order.style_preferences, specialInstructions: order.editing_instructions, editingStyle: order.editing_style ?? '' } : null,
   };
 }
 
-export type StartResult = { ok: true; attemptId: string; packageId: string; packageToken: string } | { ok: false; reason: StartRefusal | 'invalid' | 'uploads_closed' | 'upload_unavailable' | 'style_required' };
+export type StartResult = { ok: true; attemptId: string; packageId: string; packageToken: string } | { ok: false; reason: StartRefusal | 'invalid' | 'uploads_closed' | 'upload_unavailable' | 'style_required' | 'permission_required' };
 
 /**
  * Saves the project information against the order and opens one MASV package for this upload. The package
  * token returned to the browser can only add files to that one package.
  */
-export async function startAttempt(token: unknown, info: ProjectInfo, files: { count: number; bytes: number }): Promise<StartResult> {
+export async function startAttempt(token: unknown, info: ProjectInfo, files: { count: number; bytes: number }, permission?: PortfolioPermission): Promise<StartResult> {
   let loaded = await loadByToken(token);
   if (!loaded) return { ok: false, reason: 'invalid' };
   const { invitation } = loaded;
@@ -250,6 +253,9 @@ export async function startAttempt(token: unknown, info: ProjectInfo, files: { c
   const ready = await uploadReadiness();
   const apiKey = process.env['MASV_API_KEY'];
   if (!ready.ready || !apiKey) return { ok: false, reason: 'uploads_closed' };
+  // A missing answer is never taken as YES: the customer must choose before anything is sent to MASV.
+  const consent = portfolioPermissionToSave(loaded.invitation.order.portfolio_permission, permission);
+  if (!consent.ok) return { ok: false, reason: 'permission_required' };
 
   try {
     const portal = await resolvePortal(ready.subdomain);
@@ -263,6 +269,12 @@ export async function startAttempt(token: unknown, info: ProjectInfo, files: { c
     const { error: saveError } = await supabaseAdmin.from('orders').update({ wedding_date: info.weddingDate, project_name: info.projectName, editing_style: info.editingStyle || null, style_preferences: info.editingPreferences, editing_instructions: info.specialInstructions, project_info_submitted_at: new Date().toISOString() }).eq('id', order.id);
     if (saveError) throw new Error(`project information could not be saved: ${saveError.code}`);
     await recordEvent(invitation.id, order.id, 'project_info_saved');
+    if (consent.save !== null) {
+      // Written only while the order has no answer, so two windows or a retry cannot replace the first one.
+      const { data: saved, error: consentError } = await supabaseAdmin.from('orders').update({ portfolio_permission: consent.save, portfolio_permission_at: new Date().toISOString() }).eq('id', order.id).is('portfolio_permission', null).select('id');
+      if (consentError) throw new Error(`portfolio permission could not be saved: ${consentError.code}`);
+      if (saved?.length) await recordEvent(invitation.id, order.id, 'portfolio_permission_saved', { answer: consent.save ? 'yes' : 'no' });
+    }
     let formDataId: string | null = null;
     if (fields.length) {
       const customer = order.photographer;

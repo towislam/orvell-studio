@@ -7,9 +7,11 @@ export interface FilesReceivedProps {
   name?: string
   orderReference?: string
   projectName?: string
+  /** True only when the customer answered YES on the upload page; anything else leaves the section out. */
+  portfolioPermission?: boolean
 }
 
-const FilesReceived = ({ name, orderReference, projectName }: FilesReceivedProps) => (
+const FilesReceived = ({ name, orderReference, projectName, portfolioPermission }: FilesReceivedProps) => (
   <Html lang="en-GB" dir="ltr">
     <Head />
     <Preview>We have received your photographs{orderReference ? ` for ${orderReference}` : ''}.</Preview>
@@ -29,6 +31,16 @@ const FilesReceived = ({ name, orderReference, projectName }: FilesReceivedProps
         <Text style={p}>We check that everything we need is included and will write to you if anything is missing. Your project then joins our editing queue.</Text>
         <Text style={p}>Our target turnaround is 2–3 working days after all required files and editing instructions have been received, subject to project size and workload. This is a target, not a guarantee.</Text>
         <Text style={p}>Your finished gallery is delivered to you through MASV using a secure download link.</Text>
+        {portfolioPermission === true && (
+          <>
+            <Rule />
+            <Heading as="h2" style={h2}>Portfolio &amp; marketing permission</Heading>
+            <Text style={p}>Thank you for allowing ORVELL Studio to showcase selected photographs from your project.</Text>
+            <Text style={p}>Your permission allows us to consider selected images for our website, portfolio, social media and marketing materials.</Text>
+            <Text style={p}>We will only use selected photographs for these purposes and will handle them in accordance with our privacy policy.</Text>
+            <Text style={p}>If you wish to withdraw your permission, please contact <A href={`mailto:${CONTACT}`}>{CONTACT}</A>.</Text>
+          </>
+        )}
         <Rule />
         <Heading as="h2" style={h2}>Questions?</Heading>
         <Text style={p}>Reply to this email or write to us at <A href={`mailto:${CONTACT}`}>{CONTACT}</A>, quoting your order reference.</Text>

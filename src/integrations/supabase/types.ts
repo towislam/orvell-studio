@@ -350,6 +350,8 @@ export type Database = {
           payment_status: Database["public"]["Enums"]["payment_status"]
           photograph_count: number
           photographer_id: string
+          portfolio_permission: boolean | null
+          portfolio_permission_at: string | null
           project_info_submitted_at: string | null
           project_name: string | null
           stripe_payment_reference: string | null
@@ -378,6 +380,8 @@ export type Database = {
           payment_status?: Database["public"]["Enums"]["payment_status"]
           photograph_count: number
           photographer_id: string
+          portfolio_permission?: boolean | null
+          portfolio_permission_at?: string | null
           project_info_submitted_at?: string | null
           project_name?: string | null
           stripe_payment_reference?: string | null
@@ -405,6 +409,8 @@ export type Database = {
           payment_status?: Database["public"]["Enums"]["payment_status"]
           photograph_count?: number
           photographer_id?: string
+          portfolio_permission?: boolean | null
+          portfolio_permission_at?: string | null
           project_info_submitted_at?: string | null
           project_name?: string | null
           stripe_payment_reference?: string | null

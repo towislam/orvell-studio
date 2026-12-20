@@ -58,7 +58,7 @@ function UploadPage() {
     <main>
       <PageHeading eyebrow={`Order ${view.orderReference}`} title="Upload your photographs" description={`${view.packageName} package, ${view.photographs.toLocaleString('en-GB')} edited photographs. This personal link is valid until ${day(view.expiresAt)} and can be used for one completed upload.`} />
       <section className="section">
-        <UploadForm token={token} orderReference={view.orderReference} info={view.info} styleOptions={view.styleOptions} awaitingConfirmation={view.awaitingConfirmation} onRecheck={() => void router.invalidate()} />
+        <UploadForm token={token} orderReference={view.orderReference} info={view.info} styleOptions={view.styleOptions} portfolioPermission={view.portfolioPermission} awaitingConfirmation={view.awaitingConfirmation} onRecheck={() => void router.invalidate()} />
       </section>
     </main>
   );

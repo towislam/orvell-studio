@@ -4,7 +4,7 @@ import type { Uploader } from '@masvio/uploader';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { keepUploadAttemptAlive, reportUploadFailed, reportUploadFinished, startUploadAttempt } from '@/lib/upload-invitation.functions';
-import { projectInfoSchema } from '@/lib/upload-invitations';
+import { PORTFOLIO_PERMISSION_REQUIRED, portfolioPermissionSchema, projectInfoSchema, type PortfolioPermission } from '@/lib/upload-invitations';
 
 type Info = { weddingDate: string; projectName: string; editingPreferences: string; specialInstructions: string; editingStyle?: string };
 type Phase = 'form' | 'starting' | 'uploading' | 'paused' | 'stalled' | 'confirming' | 'received' | 'awaiting' | 'kept_aside';
@@ -20,6 +20,7 @@ const refusals: Record<string, string> = {
   awaiting_confirmation: 'Your last upload finished and is being confirmed. Please check again in a few minutes before starting another.',
   uploads_closed: 'Uploads are not available at the moment. Please try again later.',
   style_required: 'Choose an editing style.',
+  permission_required: PORTFOLIO_PERMISSION_REQUIRED,
   upload_unavailable: 'The upload could not be started. We have been told about it; please try again later or write to hello@orvellstudio.com.',
 };
 
@@ -30,7 +31,7 @@ function size(bytes: number): string {
 }
 
 /** The project information form and the upload itself. Files go straight from this browser to MASV. */
-export function UploadForm({ token, orderReference, info, styleOptions = [], awaitingConfirmation, onRecheck }: { token: string; orderReference: string; info: Info | null; styleOptions?: string[]; awaitingConfirmation: boolean; onRecheck: () => void }) {
+export function UploadForm({ token, orderReference, info, styleOptions = [], portfolioPermission: recordedPermission = null, awaitingConfirmation, onRecheck }: { token: string; orderReference: string; info: Info | null; styleOptions?: string[]; portfolioPermission?: PortfolioPermission | null; awaitingConfirmation: boolean; onRecheck: () => void }) {
   const start = useServerFn(startUploadAttempt);
   const keepAlive = useServerFn(keepUploadAttemptAlive);
   const finish = useServerFn(reportUploadFinished);
@@ -38,6 +39,9 @@ export function UploadForm({ token, orderReference, info, styleOptions = [], awa
 
   const [phase, setPhase] = useState<Phase>(awaitingConfirmation ? 'awaiting' : 'form');
   const [files, setFiles] = useState<Picked[]>([]);
+  // Once an upload has started the answer is on the order, so a second try on this page shows it instead of asking.
+  const [answered, setAnswered] = useState<PortfolioPermission | null>(null);
+  const portfolioPermission = recordedPermission ?? answered;
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [progress, setProgress] = useState({ sent: 0, total: 0 });
@@ -90,16 +94,19 @@ export function UploadForm({ token, orderReference, info, styleOptions = [], awa
     const parsed = projectInfoSchema.safeParse({ weddingDate: form.get('weddingDate'), projectName: form.get('projectName'), editingPreferences: form.get('editingPreferences'), specialInstructions: form.get('specialInstructions') ?? '', editingStyle: form.get('editingStyle') ?? '' });
     if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? 'Please complete the project information.');
     if (styleOptions.length && !styleOptions.includes(parsed.data.editingStyle)) return setError(refusals['style_required'] ?? '');
+    const consent = portfolioPermissionSchema.safeParse(form.get('portfolioPermission'));
+    if (!portfolioPermission && !consent.success) return setError(PORTFOLIO_PERMISSION_REQUIRED);
     if (!files.length) return setError('Choose the photographs you want to upload.');
     setError('');
     setNotice('');
     setPhase('starting');
     try {
-      const result = await start({ data: { token, info: parsed.data, fileCount: files.length, totalBytes: total } });
+      const result = await start({ data: { token, info: parsed.data, ...(!portfolioPermission && consent.success ? { portfolioPermission: consent.data } : {}), fileCount: files.length, totalBytes: total } });
       if (!result.ok) {
         setError(refusals[result.reason] ?? refusals['upload_unavailable'] ?? '');
         return setPhase('form');
       }
+      if (!portfolioPermission && consent.success) setAnswered(consent.data);
       const { Uploader: MasvUploader } = await import('@masvio/uploader');
       const instance = new MasvUploader(result.packageId, result.packageToken, MASV_API);
       uploader.current = instance;
@@ -191,6 +198,22 @@ export function UploadForm({ token, orderReference, info, styleOptions = [], awa
         )}
         <div className="form-field form-wide"><label htmlFor="editingPreferences">Editing preferences</label><textarea id="editingPreferences" name="editingPreferences" maxLength={5000} required defaultValue={info?.editingPreferences ?? ''} /></div>
         <div className="form-field form-wide"><label htmlFor="specialInstructions">Special editing instructions (optional)</label><textarea id="specialInstructions" name="specialInstructions" maxLength={5000} defaultValue={info?.specialInstructions ?? ''} /></div>
+        {portfolioPermission ? (
+          <div className="form-wide">
+            <p className="text-xs">Portfolio &amp; Marketing Permission</p>
+            <p className="section-copy mt-2">You answered {portfolioPermission === 'yes' ? 'YES, I give permission' : 'NO, I do not give permission'} for this order. To change your answer, write to hello@orvellstudio.com.</p>
+          </div>
+        ) : (
+          <fieldset className="form-wide" aria-describedby="portfolioPermissionHelp">
+            <legend className="text-xs">Portfolio &amp; Marketing Permission (Required)</legend>
+            <p id="portfolioPermissionHelp" className="section-copy mt-2">Would you allow ORVELL Studio to use selected photographs from this project for our website, portfolio, social media and marketing purposes?</p>
+            <div className="mt-3 flex flex-col gap-3 text-sm">
+              <label className="flex items-center gap-3"><input type="radio" name="portfolioPermission" value="yes" className="size-4 shrink-0 accent-(--olive)" onChange={() => setError('')} />YES, I give permission.</label>
+              <label className="flex items-center gap-3"><input type="radio" name="portfolioPermission" value="no" className="size-4 shrink-0 accent-(--olive)" onChange={() => setError('')} />NO, I do not give permission.</label>
+            </div>
+            <p className="privacy-note mt-3">Your answer does not affect your order, service, price or turnaround time.</p>
+          </fieldset>
+        )}
         <div className="form-field"><label htmlFor="uploadFiles">Add photographs</label><input id="uploadFiles" type="file" multiple onChange={addFiles} /></div>
         <div className="form-field"><label htmlFor="uploadFolder">Or add a whole folder</label><input id="uploadFolder" type="file" multiple onChange={addFiles} {...{ webkitdirectory: '' }} /></div>
       </fieldset>

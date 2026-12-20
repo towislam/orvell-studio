@@ -24,8 +24,9 @@ vi.mock('@masvio/uploader', () => ({
 
 import { UploadForm } from '@/components/upload-form';
 
-function setup() {
-  render(<UploadForm token={'t'.repeat(43)} orderReference="ORV-2026-0007" info={null} awaitingConfirmation={false} onRecheck={() => undefined} />);
+function setup(permission: 'YES, I give permission.' | 'NO, I do not give permission.' | null = 'NO, I do not give permission.', recorded: 'yes' | 'no' | null = null) {
+  render(<UploadForm token={'t'.repeat(43)} orderReference="ORV-2026-0007" info={null} portfolioPermission={recorded} awaitingConfirmation={false} onRecheck={() => undefined} />);
+  if (permission) fireEvent.click(screen.getByLabelText(permission));
   fireEvent.change(screen.getByLabelText('Wedding date'), { target: { value: '2027-06-12' } });
   fireEvent.change(screen.getByLabelText('Project name'), { target: { value: 'Clarke & Shaw' } });
   fireEvent.change(screen.getByLabelText('Editing preferences'), { target: { value: 'Warm and natural' } });
@@ -59,7 +60,7 @@ describe('customer upload page', () => {
     addPhoto();
     submit();
     expect(await screen.findByRole('alert')).toHaveTextContent('This upload link has expired.');
-    expect(server.start).toHaveBeenCalledWith({ data: { token: 't'.repeat(43), info: { weddingDate: '2027-06-12', projectName: 'Clarke & Shaw', editingPreferences: 'Warm and natural', specialInstructions: '', editingStyle: '' }, fileCount: 1, totalBytes: 9 } });
+    expect(server.start).toHaveBeenCalledWith({ data: { token: 't'.repeat(43), info: { weddingDate: '2027-06-12', projectName: 'Clarke & Shaw', editingPreferences: 'Warm and natural', specialInstructions: '', editingStyle: '' }, portfolioPermission: 'no', fileCount: 1, totalBytes: 9 } });
     expect(masv.created).toEqual([]);
   });
 
@@ -107,6 +108,7 @@ describe('customer upload page', () => {
     fireEvent.change(screen.getByLabelText('Wedding date'), { target: { value: '2027-06-12' } });
     fireEvent.change(screen.getByLabelText('Project name'), { target: { value: 'Clarke & Shaw' } });
     fireEvent.change(screen.getByLabelText('Editing preferences'), { target: { value: 'Warm and natural' } });
+    fireEvent.click(screen.getByLabelText('NO, I do not give permission.'));
     addPhoto();
     submit();
     expect(await screen.findByRole('alert')).toHaveTextContent('Choose an editing style.');
@@ -115,5 +117,35 @@ describe('customer upload page', () => {
     submit();
     await waitFor(() => expect(server.start).toHaveBeenCalledTimes(1));
     expect(server.start.mock.calls[0]?.[0]).toMatchObject({ data: { info: { editingStyle: 'Soft Film' } } });
+  });
+
+  it('has no portfolio answer preselected and does not start until YES or NO is chosen', async () => {
+    setup(null);
+    addPhoto();
+    expect(screen.getByLabelText('YES, I give permission.')).not.toBeChecked();
+    expect(screen.getByLabelText('NO, I do not give permission.')).not.toBeChecked();
+    submit();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Please choose YES or NO for portfolio and marketing permission.');
+    expect(server.start).not.toHaveBeenCalled();
+  });
+
+  it.each([['YES, I give permission.', 'yes'], ['NO, I do not give permission.', 'no']] as const)('starts the upload with the answer "%s"', async (label, answer) => {
+    server.start.mockResolvedValue({ ok: true, attemptId: 'attempt-1', packageId: 'PKG1', packageToken: 'package-token' });
+    setup(label);
+    addPhoto();
+    submit();
+    await waitFor(() => expect(masv.added).toBe(1));
+    expect(server.start.mock.calls[0]?.[0]).toMatchObject({ data: { portfolioPermission: answer } });
+  });
+
+  it('shows an answer already on the order instead of asking again, and sends no new one', async () => {
+    server.start.mockResolvedValue({ ok: true, attemptId: 'attempt-2', packageId: 'PKG2', packageToken: 'package-token' });
+    setup(null, 'yes');
+    expect(screen.queryByLabelText('NO, I do not give permission.')).not.toBeInTheDocument();
+    expect(screen.getByText(/You answered YES, I give permission/)).toBeInTheDocument();
+    addPhoto();
+    submit();
+    await waitFor(() => expect(masv.added).toBe(1));
+    expect(server.start.mock.calls[0]?.[0].data).not.toHaveProperty('portfolioPermission');
   });
 });

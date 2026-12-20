@@ -83,6 +83,27 @@ export const projectInfoSchema = z.object({
 });
 export type ProjectInfo = z.infer<typeof projectInfoSchema>;
 
+// ---- Portfolio and marketing permission -----------------------------------------------------------------
+
+export const PORTFOLIO_PERMISSION_REQUIRED = 'Please choose YES or NO for portfolio and marketing permission.';
+export const portfolioPermissionSchema = z.enum(['yes', 'no']);
+export type PortfolioPermission = z.infer<typeof portfolioPermissionSchema>;
+
+/** The stored answer as the upload page and admin read it. No answer is never YES. */
+export function portfolioPermissionAnswer(recorded: boolean | null | undefined): PortfolioPermission | null {
+  return recorded === true ? 'yes' : recorded === false ? 'no' : null;
+}
+
+/**
+ * What to do with the answer sent with an upload. An answer already on the order is kept, so a retry or a
+ * refreshed page never replaces it; without one, the customer must choose, and either choice lets them go on.
+ */
+export function portfolioPermissionToSave(recorded: boolean | null | undefined, submitted: PortfolioPermission | undefined): { ok: true; save: boolean | null } | { ok: false } {
+  if (recorded === true || recorded === false) return { ok: true, save: null };
+  if (submitted !== 'yes' && submitted !== 'no') return { ok: false };
+  return { ok: true, save: submitted === 'yes' };
+}
+
 /** The order reference always leads the package name, so no customer has to type it. */
 export function packageName(orderReference: string, projectName: string): string {
   return `${orderReference} - ${projectName.trim()}`.slice(0, 200);
