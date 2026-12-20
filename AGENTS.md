@@ -35,7 +35,7 @@ use the editor.
 - Contact enquiries use a validated public server function with server-only insert access; no visitor can read or change submissions, and no email delivery is promised until configured.
 - Keep studio visual roles in src/styles.css and interactive controls in the shared Button component so the editorial design stays consistent.
 
-- Keep brand-name replacements limited to copy, metadata, the shared wordmark and its favicon; preserve studio styles, photography and enquiry logic to avoid unintended redesigns.
+- Brand-name replacements touch only copy, metadata, the wordmark and favicon; never styles, photography or enquiry logic.
 
 - Keep service names and descriptions in src/lib/service-catalog.ts, shared by page displays and enquiry options/validation, so every entry point offers the same services without loading media into validation.
 - Keep package data, integer-pence pricing and user-supplied Stripe Payment Links in src/lib/pricing-catalog.ts to keep all pricing displays consistent; package actions use external checkout links while custom quotations remain contact enquiries.
@@ -57,7 +57,7 @@ use the editor.
 - App emails are React Email templates in src/lib/email-templates/ (shared styles in shared.tsx, registered in registry.ts) and are sent only from server code through sendTemplateEmail with an idempotency key derived from the order id and template name; never add a generic send endpoint, queue, email table or unsubscribe page, and keep /lovable/* out of all middleware, because Lovable handles delivery, suppression and unsubscribes.
 - Order emails are triggered only through the onOrderCreated hook of processCheckoutSession (webhook and exception reprocessing alike) and the admin-only resend function; rules live in src/lib/order-emails.ts (pure, tested) and database/email access in order-emails.server.ts. Sent state is the *_email_sent_at fields on orders plus the per-order idempotency key, an email failure never throws into order creation, and the admin notification switch lives in admin_settings and must never gate the customer confirmation.
 
-- Photographer accounts are created only by server code after a paid order (ensurePhotographerAccount); /account reads only own rows through RLS, so public sign-up stays off.
+- Photographer accounts are created only by ensurePhotographerAccount after a paid order; /account reads own rows through RLS.
 - Delivery decisions go only through decideOrderDelivery (admin checked, signed server-side; rules in src/lib/delivery-decision.ts); order status follows delivery status by database trigger.
 - Automated-step emails go through notifications.server.ts and never throw; Connections come from recorded facts in connection-status.ts, never Active from configuration alone.
 
