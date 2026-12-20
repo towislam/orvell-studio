@@ -38,14 +38,14 @@ describe('portfolio and marketing permission', () => {
   });
 
   it('adds the permission section to the confirmation email after YES', async () => {
-    const out = strip(await html({ portfolioPermission: true }));
+    const out = strip(await html({ portfolioPermission: 'yes' }));
     for (const line of SECTION) expect(out).toContain(line);
     expect(out).toContain('mailto:hello@orvellstudio.com');
   });
 
   it('leaves the email exactly as before after NO or with no answer', async () => {
     const before = strip(await html({}));
-    expect(strip(await html({ portfolioPermission: false }))).toBe(before);
+    expect(strip(await html({ portfolioPermission: 'no' }))).toBe(before);
     for (const line of SECTION) expect(before).not.toContain(line);
     expect(before).not.toMatch(/portfolio|marketing/i);
     expect(before).toContain('We have received your photographs.');

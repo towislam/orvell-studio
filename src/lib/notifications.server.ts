@@ -56,7 +56,7 @@ export async function notifyFilesReceived(orderId: string, invitationId: string)
     const { data } = await supabaseAdmin.from('orders').select('order_reference, project_name, portfolio_permission, photographer:photographers!inner(name, email)').eq('id', orderId).maybeSingle();
     if (!data) return;
     const customer = data.photographer;
-    await notify('files-received', customer.email, `files-received-${invitationId}`, { ...greeting(customer.name, customer.email), orderReference: data.order_reference, ...(data.project_name ? { projectName: data.project_name } : {}), portfolioPermission: data.portfolio_permission === true });
+    await notify('files-received', customer.email, `files-received-${invitationId}`, { ...greeting(customer.name, customer.email), orderReference: data.order_reference, ...(data.project_name ? { projectName: data.project_name } : {}), ...(data.portfolio_permission === true ? { portfolioPermission: 'yes' } : {}) });
   } catch {
     console.error('[notifications]', JSON.stringify({ template: 'files-received', order: orderId, outcome: 'lookup_failed' }));
   }

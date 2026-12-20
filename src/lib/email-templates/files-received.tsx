@@ -7,8 +7,8 @@ export interface FilesReceivedProps {
   name?: string
   orderReference?: string
   projectName?: string
-  /** True only when the customer answered YES on the upload page; anything else leaves the section out. */
-  portfolioPermission?: boolean
+  /** 'yes' only when the customer answered YES on the upload page; anything else leaves the section out. */
+  portfolioPermission?: string
 }
 
 const FilesReceived = ({ name, orderReference, projectName, portfolioPermission }: FilesReceivedProps) => (
@@ -31,7 +31,7 @@ const FilesReceived = ({ name, orderReference, projectName, portfolioPermission 
         <Text style={p}>We check that everything we need is included and will write to you if anything is missing. Your project then joins our editing queue.</Text>
         <Text style={p}>Our target turnaround is 2–3 working days after all required files and editing instructions have been received, subject to project size and workload. This is a target, not a guarantee.</Text>
         <Text style={p}>Your finished gallery is delivered to you through MASV using a secure download link.</Text>
-        {portfolioPermission === true && (
+        {portfolioPermission === 'yes' && (
           <>
             <Rule />
             <Heading as="h2" style={h2}>Portfolio &amp; marketing permission</Heading>
