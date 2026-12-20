@@ -1,0 +1,83 @@
+{
+  "manifestVersion": 1,
+  "sdkVersion": "1.1.0",
+  "workflowId": "delivery-email",
+  "description": "Sends a customer their delivery email with the download button, and keeps trying if it fails.",
+  "workflowVersion": "v1",
+  "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "deliveryId": {
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+        "type": "string"
+      }
+    },
+    "required": [
+      "deliveryId"
+    ],
+    "type": "object"
+  },
+  "triggers": [],
+  "graph": {
+    "source": "inferred",
+    "scope": "handler",
+    "complete": true,
+    "nodes": [
+      {
+        "id": "node-0",
+        "label": "Send the delivery email",
+        "step": {
+          "stepId": "send-delivery-email",
+          "description": "Emails the customer their ORVELL delivery email with the download button, using the download link stored for this delivery.\n- Sends nothing if the email was already sent, or if the photographs have already been downloaded.\n- If sending fails, tries again up to 12 times in total, waiting longer after each failure, starting at one minute.\n- A repeat of an email that did go out is recognised and is not delivered twice.\n- Records each failed attempt on the delivery as a count and a short reason code, never the download link.\n- After the third failure in a row, emails the owner once that the email keeps failing.\n- If the customer's address no longer accepts our emails, stops and emails the owner instead.\n- Once the email is sent, records the time and removes the stored download link.",
+          "executionPolicy": {
+            "maxAttempts": 12,
+            "retryBackoffStrategy": "WORKFLOW_MANIFEST_RETRY_BACKOFF_STRATEGY_V1_EXPONENTIAL",
+            "retryBaseMs": 60000,
+            "hasCustomShouldRetry": false
+          }
+        }
+      },
+      {
+        "id": "node-1",
+        "label": "Every attempt to send the email failed",
+        "branch": {
+          "branchId": "all-attempts-failed",
+          "condition": "gaveUp",
+          "description": "Every attempt to send the email failed"
+        }
+      },
+      {
+        "id": "node-2",
+        "label": "Report the unsent email",
+        "step": {
+          "stepId": "record-give-up",
+          "description": "Marks the delivery as not emailed, so the order page shows it, and emails the owner once that the website has stopped trying and the customer needs to be contacted directly.",
+          "executionPolicy": {
+            "maxAttempts": 1,
+            "retryBackoffStrategy": "WORKFLOW_MANIFEST_RETRY_BACKOFF_STRATEGY_V1_EXPONENTIAL",
+            "retryBaseMs": 500,
+            "hasCustomShouldRetry": false
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "source": "node-0",
+        "target": "node-1",
+        "order": {}
+      },
+      {
+        "source": "node-1",
+        "target": "node-2",
+        "branch": {
+          "outcome": true
+        }
+      }
+    ],
+    "diagnostics": []
+  },
+  "current": true,
+  "routePath": "/api/workflows"
+}
