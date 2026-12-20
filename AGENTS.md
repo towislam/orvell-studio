@@ -49,7 +49,7 @@ use the editor.
 - Website enquiries reach admins only through src/lib/admin-messages.functions.ts, which checks has_role() as the caller before any privileged read, so contact_submissions keeps no browser access; admin sections show only recorded data and list anything unbuilt as Pending.
 
 - Stripe payments reach the app only through src/routes/api/public/stripe-webhook.ts; rules in src/lib/stripe-webhook.ts (pure, tested), database/Stripe access in stripe-webhook.server.ts. The signed event only names a Checkout Session; every order decision comes from records fetched from Stripe server-side and from the pricing catalogue, and the unique orders.stripe_payment_reference is the duplicate guard, so nothing a browser sends can create or price an order.
-- A session Stripe says is paid is never dropped silently: refusals go to stripe_payment_exceptions (no customer details) and the admin Payment Exceptions page. Orders are saved only through create_stripe_order (one transaction, service-role only); temporary failures answer 500, permanent ones 200, and admin reprocessing runs the same processCheckoutSession rules.
+- A session Stripe says is paid is never dropped silently: refusals go to stripe_payment_exceptions (no customer details). Orders are saved only through create_stripe_order (one transaction, service-role only); temporary failures answer 500, permanent ones 200, and admin reprocessing runs the same processCheckoutSession rules.
 - Webhook logs are one JSON line per delivery with Stripe event and session references, type, outcome and reason; never log request bodies, signatures, keys or customer details.
 
 - Keep owner-approved policy text (refunds, future terms) word for word in its own file under src/lib/, rendered by a leaf route and linked from the shared footer, so legal wording is never paraphrased by page code.
@@ -63,4 +63,4 @@ use the editor.
 
 - Upload invitations: rules in src/lib/upload-invitations.ts (pure, tested), database/email access in upload-invitations.server.ts, every MASV call in masv.server.ts only. The personal link is stored as a hash; an order is marked received only through record_upload_confirmation after MASV's own package list reports "finalized", never on the browser's word.
 
-- The engine API (src/routes/api/public/engine/v1, all via respondToEngine) follows the engine's contract: src/test/fixtures/website_contract.json is authoritative and engine-contract.test.ts must reproduce it byte for byte; never bend formats to suit the website. Rules in engine-api.ts (pure), signing in engine-auth.ts, owner decisions in delivery-approval.ts.
+- The engine API (src/routes/api/public/engine/v1, all via respondToEngine) follows the engine's contract: src/test/fixtures/website_contract.json is authoritative and engine-contract.test.ts must reproduce it byte for byte. Rules in engine-api.ts (pure), signing in engine-auth.ts and delivery-approval.ts.
