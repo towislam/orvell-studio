@@ -35,14 +35,16 @@ export async function resolvePortal(subdomain: string): Promise<{ id: string; na
   }
 }
 
-export type MasvFormField = { name: string; label: string; type: string; visibility: string };
+export type MasvFormField = { name: string; label: string; type: string; visibility: string; options: string[] };
 
-/** The fields of the portal's own form, or an empty list when the portal has no form. */
+/** The fields of the portal's own form ("custom_fields" in MASV's portal record), or an empty list when it has none. */
 export async function portalFormFields(portalId: string, apiKey: string): Promise<MasvFormField[]> {
   const portal = record(await call('portal_details', `/v1/portals/${encodeURIComponent(portalId)}`, { headers: { 'X-API-KEY': apiKey } }));
-  const metadata = portal['custom_metadata'];
-  const fields = Array.isArray(metadata) ? metadata : Array.isArray(record(metadata)['fields']) ? (record(metadata)['fields'] as unknown[]) : [];
-  return fields.map(record).filter((field) => text(field['name'])).map((field) => ({ name: text(field['name']), label: text(field['label']), type: text(field['type']), visibility: text(field['visibility']) }));
+  const fields = Array.isArray(portal['custom_fields']) ? portal['custom_fields'] : [];
+  return fields.map(record).filter((field) => text(field['name'])).map((field) => ({
+    name: text(field['name']), label: text(field['label']), type: text(field['type']), visibility: text(field['visibility']),
+    options: Array.isArray(field['options']) ? field['options'].filter((option): option is string => typeof option === 'string') : [],
+  }));
 }
 
 export async function submitPortalForm(portalId: string, apiKey: string, body: Record<string, { value: string }>): Promise<string> {

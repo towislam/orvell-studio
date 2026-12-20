@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   canStartAttempt, confirmOpenAttempts, expiryFor, hashInvitationToken, invitationState, isInvitationToken, newInvitationToken, packageName,
-  portalFormResponse, portalSubdomain, projectInfoSchema, uploadsReadiness, type ConfirmDeps, type OpenAttempt,
+  editingStyleOptions, hasOrderReferenceField, portalFormResponse, portalSubdomain, projectInfoSchema, uploadsReadiness, type ConfirmDeps, type OpenAttempt,
 } from '@/lib/upload-invitations';
 
 const issued = new Date('2026-12-01T10:00:00.000Z');
@@ -120,7 +120,7 @@ describe('personal links', () => {
 });
 
 describe('order reference and project information', () => {
-  const info = { weddingDate: '2027-06-12', projectName: 'Clarke & Shaw', editingPreferences: 'Warm and natural', specialInstructions: '' };
+  const info = { weddingDate: '2027-06-12', projectName: 'Clarke & Shaw', editingPreferences: 'Warm and natural', specialInstructions: '', editingStyle: '' };
   it('puts the order reference on the package without the customer typing it', () => {
     expect(packageName('ORV-2026-0007', ' Clarke & Shaw ')).toBe('ORV-2026-0007 - Clarke & Shaw');
   });
@@ -131,7 +131,7 @@ describe('order reference and project information', () => {
     expect(projectInfoSchema.safeParse({ ...info, editingPreferences: '' }).success).toBe(false);
   });
   it('answers the portal form from the project information and stops on a required field it cannot fill', () => {
-    const values = { ...info, orderReference: 'ORV-2026-0007', packageName: 'ORV-2026-0007 - Clarke & Shaw', description: 'd', senderEmail: 'emma@example.com' };
+    const values = { ...info, orderReference: 'ORV-2026-0007', packageName: 'ORV-2026-0007 - Clarke & Shaw', description: 'd', senderEmail: 'emma@example.com', studioName: 'Clarke Photography' };
     const fields = [
       { name: 'f1', label: 'Wedding date', type: 'date', visibility: 'required' },
       { name: 'f2', label: 'Project name', type: 'short_text', visibility: 'required' },
@@ -143,6 +143,37 @@ describe('order reference and project information', () => {
     expect(portalFormResponse(fields, values)).toEqual({ ok: true, body: { f1: { value: '2027/06/12' }, f2: { value: 'Clarke & Shaw' }, f3: { value: 'Warm and natural' }, f4: { value: 'None' }, f5: { value: 'emma@example.com' } } });
     expect(portalFormResponse([...fields, { name: 'f7', label: 'Camera model', type: 'short_text', visibility: 'required' }], values)).toEqual({ ok: false, unmatched: ['Camera model'] });
     expect(portalFormResponse([{ name: 'f8', label: 'Camera model', type: 'short_text', visibility: 'optional' }], values)).toEqual({ ok: true, body: {} });
+  });
+  // The field list of the real "ORVELL Studio – Client Upload" form as MASV returned it on 20 December 2026, plus the order reference field.
+  const portal = [
+    { name: 'sender_email', label: 'Your Email', type: 'sender_email', visibility: 'required', options: [] },
+    { name: 'package_name', label: 'Package Name', type: 'package_name', visibility: 'optional', options: [] },
+    { name: 'package_description', label: 'Message', type: 'package_description', visibility: 'optional', options: [] },
+    { name: 'photographer_studio_name', label: 'Photographer / Studio Name', type: 'short_text', visibility: 'required', options: [] },
+    { name: 'wedding_date', label: 'Wedding Date', type: 'date', visibility: 'required', options: [] },
+    { name: 'project_name', label: 'Project Name', type: 'short_text', visibility: 'required', options: [] },
+    { name: 'editing_style', label: 'Editing Style Preference', type: 'dropdown', visibility: 'required', options: ['Bright & Natural', 'Soft Film', 'Dark Cinematic', 'Clean Documentary', 'Match My Reference Gallery'] },
+    { name: 'editing_instructions', label: 'Special Editing Instructions', type: 'long_text', visibility: 'required', options: [] },
+  ];
+  const values = { ...info, specialInstructions: 'Keep the candlelight', editingStyle: 'Soft Film', orderReference: 'ORV-2026-0007', packageName: 'ORV-2026-0007 - Clarke & Shaw', description: 'd', senderEmail: 'emma@example.com', studioName: 'Clarke Photography' };
+  it('fills in the real portal form, sending the written preferences with the instructions', () => {
+    expect(editingStyleOptions(portal)).toHaveLength(5);
+    expect(portalFormResponse(portal, values)).toEqual({ ok: true, body: {
+      sender_email: { value: 'emma@example.com' }, package_name: { value: 'ORV-2026-0007 - Clarke & Shaw' }, package_description: { value: 'd' },
+      photographer_studio_name: { value: 'Clarke Photography' }, wedding_date: { value: '2027/06/12' }, project_name: { value: 'Clarke & Shaw' },
+      editing_style: { value: 'Soft Film' }, editing_instructions: { value: 'Warm and natural\n\nKeep the candlelight' },
+    } });
+  });
+  it('never sends a style that is not on the portal list', () => {
+    expect(portalFormResponse(portal, { ...values, editingStyle: 'Moody' })).toEqual({ ok: false, unmatched: ['Editing Style Preference'] });
+    expect(portalFormResponse(portal, { ...values, editingStyle: '' })).toEqual({ ok: false, unmatched: ['Editing Style Preference'] });
+  });
+  it('sends the order reference in the field named exactly orvell_order_reference', () => {
+    expect(hasOrderReferenceField(portal)).toBe(false);
+    const withReference = [...portal, { name: 'orvell_order_reference', label: 'Reference', type: 'short_text', visibility: 'required', options: [] }];
+    expect(hasOrderReferenceField(withReference)).toBe(true);
+    const response = portalFormResponse(withReference, values);
+    expect(response.ok && response.body['orvell_order_reference']).toEqual({ value: 'ORV-2026-0007' });
   });
 });
 

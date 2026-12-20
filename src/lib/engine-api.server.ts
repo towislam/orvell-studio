@@ -1,7 +1,8 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import type { Json } from '@/integrations/supabase/types';
 import { signEngineResponse, splitRawUrl } from '@/lib/engine-auth';
-import { alertOwner, notifyDeliverySent, notifyDeliveryStaged } from '@/lib/notifications.server';
+import { downloadUrlFingerprint, sealDownloadUrl } from '@/lib/download-link';
+import { alertOwner, eraseDownloadLink, notifyDeliveryReady, notifyDeliveryStaged } from '@/lib/notifications.server';
 import { handleEngineRequest, type ChangeRow, type EngineDeps, type EngineEffect, type RpcResult, type StoredResponse } from '@/lib/engine-api';
 
 function rpcResult(data: Json | null, error: { code?: string } | null, what: string): RpcResult {
@@ -78,7 +79,23 @@ export function createEngineDeps(): EngineDeps {
     },
     async markDownloaded(input) {
       const { data, error } = await supabaseAdmin.rpc('engine_mark_downloaded', { p_order_id: input.orderId, p_delivery_version: input.deliveryVersion, p_masv_package_id: input.masvPackageId, p_evidence: input.evidence as Json });
-      return rpcResult(data, error, 'download');
+      const result = rpcResult(data, error, 'download');
+      // Once the photographs are downloaded the stored link has no further use and is removed.
+      if (result.outcome === 'downloaded') {
+        const { data: delivery } = await supabaseAdmin.from('order_deliveries').select('id').eq('order_id', input.orderId).eq('delivery_version', input.deliveryVersion).maybeSingle();
+        if (delivery) await eraseDownloadLink(delivery.id);
+      }
+      return result;
+    },
+    async recordDownloadLink(input) {
+      const secret = process.env['DELIVERY_SIGNING_PRIVATE_KEY'];
+      if (!secret) throw new Error('download link storage is not configured');
+      const { data: delivery, error: lookupError } = await supabaseAdmin.from('order_deliveries').select('id').eq('order_id', input.orderId).eq('delivery_version', input.deliveryVersion).maybeSingle();
+      if (lookupError) throw new Error(`delivery lookup failed: ${lookupError.code}`);
+      if (!delivery) return { outcome: 'delivery_not_found' };
+      // Only the encrypted address and a keyed fingerprint reach the database.
+      const { data, error } = await supabaseAdmin.rpc('engine_record_download_link', { p_order_id: input.orderId, p_delivery_version: input.deliveryVersion, p_masv_package_id: input.masvPackageId, p_link_id: input.linkId, p_url_ciphertext: await sealDownloadUrl(secret, delivery.id, input.downloadUrl), p_url_fingerprint: await downloadUrlFingerprint(secret, input.downloadUrl) });
+      return rpcResult(data, error, 'download link');
     },
   };
 }
@@ -86,11 +103,11 @@ export function createEngineDeps(): EngineDeps {
 /** Emails that follow a first-time result. A repeated request never reaches here, so nothing is sent twice. */
 async function afterEffect(effect: EngineEffect): Promise<void> {
   if (effect.kind === 'staged') await notifyDeliveryStaged(effect.deliveryId);
-  else if (effect.kind === 'dispatched') await notifyDeliverySent(effect.orderId);
+  else if (effect.kind === 'download_link') await notifyDeliveryReady(effect.deliveryId);
   else await alertOwner(`approval-refused-${effect.orderId}-${effect.deliveryVersion}`, 'The production engine refused an approval', `The production engine could not use your approval of delivery version ${effect.deliveryVersion}, so nothing was sent to the photographer. The order page shows the reason the engine gave.`, `/admin/orders/${effect.orderId}`, 'Open the order');
 }
 
-/** One entry point for all seven engine routes: authenticate, decide, log one line, sign the answer. */
+/** One entry point for every engine route: authenticate, decide, log one line, sign the answer. */
 export async function respondToEngine(request: Request): Promise<Response> {
   const secret = process.env['ENGINE_API_SECRET'];
   // Every answer, errors included, is signed over its exact bytes and bound to the request's nonce.

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { approvalKeyInfo, canonicalJson, signDecision, verifyDecision, type DecisionPayload } from '@/lib/delivery-approval';
+import { downloadUrlFingerprint, isMasvDownloadUrl, openDownloadUrl, sealDownloadUrl } from '@/lib/download-link';
 import { ENGINE_WORKFLOW_STATUS, handleEngineRequest, toEngineWorkflowStatus, type ChangeRow, type EngineDeps, type StoredResponse } from '@/lib/engine-api';
 import { engineIdempotencyKey, hmacSha256Hex, requestCanonical, responseCanonical, sha256Hex, signEngineRequest, signEngineResponse } from '@/lib/engine-auth';
 
@@ -55,7 +56,7 @@ const PREFIX = '/api/public/engine/v1';
 const PAID = '0f4f1c2e-7302-4a6b-9c1d-000000007302';
 const UNPAID = '0f4f1c2e-7302-4a6b-9c1d-000000007303';
 const SUM = 'a'.repeat(64);
-type Delivery = { version: string; checksum: string; status: string; nonce: string | null; packageId: string | null };
+type Delivery = { version: string; checksum: string; status: string; nonce: string | null; packageId: string | null; link?: { id: string; url: string; emailed: boolean } };
 
 function world() {
   const orders = new Map([
@@ -98,6 +99,15 @@ function world() {
       item.status = 'dispatched'; item.packageId = input.masvPackageId;
       return { outcome: 'dispatched' };
     },
+    recordDownloadLink: async (input) => {
+      calls.push('link');
+      const item = find(input.deliveryVersion);
+      if (!item) return { outcome: 'delivery_not_found' };
+      if (item.link) return item.link.id === input.linkId && item.link.url === input.downloadUrl ? { outcome: 'already_received', delivery_id: 'd-1', emailed: item.link.emailed } : { outcome: 'link_conflict' };
+      if (item.status !== 'dispatched') return { outcome: 'not_dispatched' };
+      item.link = { id: input.linkId, url: input.downloadUrl, emailed: false };
+      return { outcome: 'received', delivery_id: 'd-1' };
+    },
     markDownloaded: async (input) => { const item = find(input.deliveryVersion); if (item) item.status = 'downloaded'; return { outcome: 'downloaded' }; },
   };
   let counter = 0;
@@ -111,7 +121,7 @@ function world() {
     const result = await handleEngineRequest({ method, url: `${HOST}${path}`, secure: true, header: (name) => headers[name.toLowerCase()] ?? null, rawBody: new TextEncoder().encode(raw) }, deps);
     return { status: result.status, body: result.body, effect: result.effect, nonce: result.nonce, path: result.path };
   };
-  return { send, deliveries, calls, find };
+  return { send, deliveries, calls, find, stored };
 }
 const stageBody = (over: Record<string, unknown> = {}) => ({ order_reference: 'ORV-2026-7302', recipient_email: 'emma@example.com', delivery_version: '1', photo_count: 300, manifest_checksum: SUM, qc: { result: 'PASS', warnings: 0 }, ...over });
 const idem = (n: number) => `00000000-0000-5000-8000-00000000000${n}`;
@@ -193,7 +203,7 @@ describe('Delivery reports', () => {
     expect([find('1')?.status, find('2')?.status]).toEqual(['superseded', 'staged']);
   });
   it('never records a transfer without the owner approval of that exact version', async () => {
-    const { send, find } = world();
+    const { send, find, calls } = world();
     const dispatched = `orders/${PAID}/deliveries/dispatched`;
     const nonce = '5b0f8a52-9d1e-4c33-8f7a-1d2e3f405162';
     const report = { delivery_version: '1', approval_nonce: nonce, manifest_checksum: SUM, masv_package_id: 'PKG0001' };
@@ -204,7 +214,9 @@ describe('Delivery reports', () => {
     const delivery = find('1');
     if (delivery) { delivery.status = 'approved'; delivery.nonce = nonce; }
     expect(await send('POST', dispatched, { ...report, approval_nonce: '00000000-0000-4000-8000-000000000000' }, { idem: idem(4) })).toMatchObject({ status: 409, body: { outcome: 'not_approved' } });
-    expect(await send('POST', dispatched, report, { idem: idem(5) })).toMatchObject({ status: 200, body: { outcome: 'dispatched' }, effect: { kind: 'dispatched', orderId: PAID } });
+    expect(await send('POST', dispatched, report, { idem: idem(5) })).toMatchObject({ status: 200, body: { outcome: 'dispatched' } });
+    // Being sent by MASV no longer emails the customer: that waits for the download link.
+    expect(calls).not.toContain('link');
     const repeat = await send('POST', dispatched, report, { idem: idem(6) });
     expect(repeat).toMatchObject({ status: 200, body: { outcome: 'already_dispatched' } });
     expect(repeat.effect).toBeUndefined();
@@ -230,5 +242,72 @@ describe('Delivery reports', () => {
     deliveries.push({ version: '1', checksum: SUM, status: 'approved', nonce: null, packageId: null });
     expect(await send('POST', outcome, { delivery_version: '1', nonce: 'n-1', outcome: 'refused', reason: 'expired' }, { idem: idem(2) })).toMatchObject({ status: 200, body: { outcome: 'recorded' }, effect: { kind: 'approval_refused' } });
     expect(find('1')?.status).toBe('approval_invalid');
+  });
+
+  it('takes the download link once, only for the dispatched package, and never repeats the address', async () => {
+    const { send, find, deliveries, stored } = world();
+    const route = `orders/${PAID}/deliveries/download-link`;
+    const URL_SECRET = 'https://get.massive.io/01JLINKPKG?secret=s3cr3t-part';
+    const report = { delivery_version: '1', masv_package_id: 'PKG0001', link_id: 'LNK0001', download_url: URL_SECRET };
+    expect(await send('POST', route, report)).toMatchObject({ status: 400, body: { error: 'idempotency_key_required' } });
+    expect(await send('POST', route, report, { idem: idem(1) })).toMatchObject({ status: 404, body: { outcome: 'delivery_not_found' } });
+    deliveries.push({ version: '1', checksum: SUM, status: 'approved', nonce: null, packageId: null });
+    expect(await send('POST', route, report, { idem: idem(2) })).toMatchObject({ status: 409, body: { outcome: 'not_dispatched' } });
+    const delivery = find('1');
+    if (delivery) { delivery.status = 'dispatched'; delivery.packageId = 'PKG0001'; }
+    expect(await send('POST', route, { ...report, masv_package_id: 'OTHER' }, { idem: idem(3) })).toMatchObject({ status: 409, body: { outcome: 'package_mismatch' } });
+    expect(await send('POST', route, { ...report, delivery_version: 'one' }, { idem: idem(4) })).toMatchObject({ status: 400, body: { error: 'invalid_body' } });
+    for (const [n, bad] of [[5, 'http://get.massive.io/x?secret=1'], [6, 'https://get.massive.io.evil.example/x'], [7, 'https://user:pw@get.massive.io/x'], [8, 42]] as const) {
+      expect(await send('POST', route, { ...report, download_url: bad }, { idem: idem(n) })).toMatchObject({ status: 400, body: { error: 'invalid_download_url' } });
+    }
+    expect(find('1')?.link).toBeUndefined();
+
+    const first = await send('POST', route, report, { idem: idem(9) });
+    expect(first).toMatchObject({ status: 200, body: { outcome: 'received' }, effect: { kind: 'download_link', deliveryId: 'd-1' } });
+    // The same request again is answered from the stored answer and sends nothing.
+    const replay = await send('POST', route, report, { idem: idem(9) });
+    expect(replay).toMatchObject({ status: 200, body: { outcome: 'received' } });
+    expect(replay.effect).toBeUndefined();
+    // The same link under a new key: nothing changes; the email is retried only while it has never gone out.
+    expect(await send('POST', route, report, { idem: '00000000-0000-5000-8000-000000000010' })).toMatchObject({ status: 200, body: { outcome: 'already_received' }, effect: { kind: 'download_link' } });
+    const link = find('1')?.link;
+    if (link) link.emailed = true;
+    const again = await send('POST', route, report, { idem: '00000000-0000-5000-8000-000000000011' });
+    expect(again).toMatchObject({ status: 200, body: { outcome: 'already_received' } });
+    expect(again.effect).toBeUndefined();
+    // A different link for the same delivery is refused.
+    expect(await send('POST', route, { ...report, link_id: 'LNK0002' }, { idem: '00000000-0000-5000-8000-000000000012' })).toMatchObject({ status: 409, body: { outcome: 'link_conflict' } });
+    expect(await send('POST', route, { ...report, download_url: 'https://get.massive.io/other?secret=x' }, { idem: '00000000-0000-5000-8000-000000000013' })).toMatchObject({ status: 409, body: { outcome: 'link_conflict' } });
+    // No answer and no stored answer ever contains the address or its secret.
+    const everything = JSON.stringify([first, replay, again, [...stored.values()]]);
+    expect(everything).not.toContain('s3cr3t-part');
+    expect(everything).not.toContain('get.massive.io');
+  });
+});
+
+describe('Download link storage', () => {
+  const SECRET = 'test-only-secret';
+  const URL_SECRET = 'https://get.massive.io/01JLINKPKG?secret=s3cr3t-part';
+  it('stores only an encrypted copy that opens for its own delivery and key alone', async () => {
+    const a = await sealDownloadUrl(SECRET, 'delivery-1', URL_SECRET);
+    const b = await sealDownloadUrl(SECRET, 'delivery-1', URL_SECRET);
+    expect(a).not.toBe(b);
+    expect(a).not.toContain('massive');
+    expect(a).not.toContain('s3cr3t');
+    expect(await openDownloadUrl(SECRET, 'delivery-1', a)).toBe(URL_SECRET);
+    await expect(openDownloadUrl(SECRET, 'delivery-2', a)).rejects.toThrow('download link could not be opened');
+    await expect(openDownloadUrl('another-secret', 'delivery-1', a)).rejects.toThrow('download link could not be opened');
+    await expect(openDownloadUrl(SECRET, 'delivery-1', `${a.slice(0, -2)}AA`)).rejects.toThrow();
+  });
+  it('recognises the same address again without revealing it', async () => {
+    const print = await downloadUrlFingerprint(SECRET, URL_SECRET);
+    expect(print).toMatch(/^[0-9a-f]{64}$/);
+    expect(await downloadUrlFingerprint(SECRET, URL_SECRET)).toBe(print);
+    expect(await downloadUrlFingerprint(SECRET, `${URL_SECRET}x`)).not.toBe(print);
+    expect(await downloadUrlFingerprint('another-secret', URL_SECRET)).not.toBe(print);
+  });
+  it('accepts only https addresses on MASV hosts', () => {
+    expect(isMasvDownloadUrl(URL_SECRET)).toBe(true);
+    for (const bad of ['https://example.com/x', 'https://massive.io.example.com/x', 'ftp://get.massive.io/x', 'https://get.massive.io:8443/x', 'https://get.massive.io/a b', '', null]) expect(isMasvDownloadUrl(bad)).toBe(false);
   });
 });

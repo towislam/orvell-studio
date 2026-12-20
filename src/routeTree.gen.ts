@@ -45,6 +45,7 @@ import { Route as ApiPublicEngineV1OrdersChangesRouteImport } from './routes/api
 import { Route as ApiPublicEngineV1OrdersIdContactRouteImport } from './routes/api/public/engine/v1/orders/$id/contact'
 import { Route as ApiPublicEngineV1OrdersIdDeliveriesDecisionOutcomeRouteImport } from './routes/api/public/engine/v1/orders/$id/deliveries/decision-outcome'
 import { Route as ApiPublicEngineV1OrdersIdDeliveriesDispatchedRouteImport } from './routes/api/public/engine/v1/orders/$id/deliveries/dispatched'
+import { Route as ApiPublicEngineV1OrdersIdDeliveriesDownloadLinkRouteImport } from './routes/api/public/engine/v1/orders/$id/deliveries/download-link'
 import { Route as ApiPublicEngineV1OrdersIdDeliveriesDownloadedRouteImport } from './routes/api/public/engine/v1/orders/$id/deliveries/downloaded'
 import { Route as ApiPublicEngineV1OrdersIdDeliveriesStageRouteImport } from './routes/api/public/engine/v1/orders/$id/deliveries/stage'
 
@@ -244,6 +245,12 @@ const ApiPublicEngineV1OrdersIdDeliveriesDispatchedRoute =
     path: '/api/public/engine/v1/orders/$id/deliveries/dispatched',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicEngineV1OrdersIdDeliveriesDownloadLinkRoute =
+  ApiPublicEngineV1OrdersIdDeliveriesDownloadLinkRouteImport.update({
+    id: '/api/public/engine/v1/orders/$id/deliveries/download-link',
+    path: '/api/public/engine/v1/orders/$id/deliveries/download-link',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicEngineV1OrdersIdDeliveriesDownloadedRoute =
   ApiPublicEngineV1OrdersIdDeliveriesDownloadedRouteImport.update({
     id: '/api/public/engine/v1/orders/$id/deliveries/downloaded',
@@ -293,6 +300,7 @@ export interface FileRoutesByFullPath {
   '/api/public/engine/v1/orders/$id/contact': typeof ApiPublicEngineV1OrdersIdContactRoute
   '/api/public/engine/v1/orders/$id/deliveries/decision-outcome': typeof ApiPublicEngineV1OrdersIdDeliveriesDecisionOutcomeRoute
   '/api/public/engine/v1/orders/$id/deliveries/dispatched': typeof ApiPublicEngineV1OrdersIdDeliveriesDispatchedRoute
+  '/api/public/engine/v1/orders/$id/deliveries/download-link': typeof ApiPublicEngineV1OrdersIdDeliveriesDownloadLinkRoute
   '/api/public/engine/v1/orders/$id/deliveries/downloaded': typeof ApiPublicEngineV1OrdersIdDeliveriesDownloadedRoute
   '/api/public/engine/v1/orders/$id/deliveries/stage': typeof ApiPublicEngineV1OrdersIdDeliveriesStageRoute
 }
@@ -331,6 +339,7 @@ export interface FileRoutesByTo {
   '/api/public/engine/v1/orders/$id/contact': typeof ApiPublicEngineV1OrdersIdContactRoute
   '/api/public/engine/v1/orders/$id/deliveries/decision-outcome': typeof ApiPublicEngineV1OrdersIdDeliveriesDecisionOutcomeRoute
   '/api/public/engine/v1/orders/$id/deliveries/dispatched': typeof ApiPublicEngineV1OrdersIdDeliveriesDispatchedRoute
+  '/api/public/engine/v1/orders/$id/deliveries/download-link': typeof ApiPublicEngineV1OrdersIdDeliveriesDownloadLinkRoute
   '/api/public/engine/v1/orders/$id/deliveries/downloaded': typeof ApiPublicEngineV1OrdersIdDeliveriesDownloadedRoute
   '/api/public/engine/v1/orders/$id/deliveries/stage': typeof ApiPublicEngineV1OrdersIdDeliveriesStageRoute
 }
@@ -372,6 +381,7 @@ export interface FileRoutesById {
   '/api/public/engine/v1/orders/$id/contact': typeof ApiPublicEngineV1OrdersIdContactRoute
   '/api/public/engine/v1/orders/$id/deliveries/decision-outcome': typeof ApiPublicEngineV1OrdersIdDeliveriesDecisionOutcomeRoute
   '/api/public/engine/v1/orders/$id/deliveries/dispatched': typeof ApiPublicEngineV1OrdersIdDeliveriesDispatchedRoute
+  '/api/public/engine/v1/orders/$id/deliveries/download-link': typeof ApiPublicEngineV1OrdersIdDeliveriesDownloadLinkRoute
   '/api/public/engine/v1/orders/$id/deliveries/downloaded': typeof ApiPublicEngineV1OrdersIdDeliveriesDownloadedRoute
   '/api/public/engine/v1/orders/$id/deliveries/stage': typeof ApiPublicEngineV1OrdersIdDeliveriesStageRoute
 }
@@ -413,6 +423,7 @@ export interface FileRouteTypes {
     | '/api/public/engine/v1/orders/$id/contact'
     | '/api/public/engine/v1/orders/$id/deliveries/decision-outcome'
     | '/api/public/engine/v1/orders/$id/deliveries/dispatched'
+    | '/api/public/engine/v1/orders/$id/deliveries/download-link'
     | '/api/public/engine/v1/orders/$id/deliveries/downloaded'
     | '/api/public/engine/v1/orders/$id/deliveries/stage'
   fileRoutesByTo: FileRoutesByTo
@@ -451,6 +462,7 @@ export interface FileRouteTypes {
     | '/api/public/engine/v1/orders/$id/contact'
     | '/api/public/engine/v1/orders/$id/deliveries/decision-outcome'
     | '/api/public/engine/v1/orders/$id/deliveries/dispatched'
+    | '/api/public/engine/v1/orders/$id/deliveries/download-link'
     | '/api/public/engine/v1/orders/$id/deliveries/downloaded'
     | '/api/public/engine/v1/orders/$id/deliveries/stage'
   id:
@@ -491,6 +503,7 @@ export interface FileRouteTypes {
     | '/api/public/engine/v1/orders/$id/contact'
     | '/api/public/engine/v1/orders/$id/deliveries/decision-outcome'
     | '/api/public/engine/v1/orders/$id/deliveries/dispatched'
+    | '/api/public/engine/v1/orders/$id/deliveries/download-link'
     | '/api/public/engine/v1/orders/$id/deliveries/downloaded'
     | '/api/public/engine/v1/orders/$id/deliveries/stage'
   fileRoutesById: FileRoutesById
@@ -518,6 +531,7 @@ export interface RootRouteChildren {
   ApiPublicEngineV1OrdersIdContactRoute: typeof ApiPublicEngineV1OrdersIdContactRoute
   ApiPublicEngineV1OrdersIdDeliveriesDecisionOutcomeRoute: typeof ApiPublicEngineV1OrdersIdDeliveriesDecisionOutcomeRoute
   ApiPublicEngineV1OrdersIdDeliveriesDispatchedRoute: typeof ApiPublicEngineV1OrdersIdDeliveriesDispatchedRoute
+  ApiPublicEngineV1OrdersIdDeliveriesDownloadLinkRoute: typeof ApiPublicEngineV1OrdersIdDeliveriesDownloadLinkRoute
   ApiPublicEngineV1OrdersIdDeliveriesDownloadedRoute: typeof ApiPublicEngineV1OrdersIdDeliveriesDownloadedRoute
   ApiPublicEngineV1OrdersIdDeliveriesStageRoute: typeof ApiPublicEngineV1OrdersIdDeliveriesStageRoute
 }
@@ -776,6 +790,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicEngineV1OrdersIdDeliveriesDispatchedRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/engine/v1/orders/$id/deliveries/download-link': {
+      id: '/api/public/engine/v1/orders/$id/deliveries/download-link'
+      path: '/api/public/engine/v1/orders/$id/deliveries/download-link'
+      fullPath: '/api/public/engine/v1/orders/$id/deliveries/download-link'
+      preLoaderRoute: typeof ApiPublicEngineV1OrdersIdDeliveriesDownloadLinkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/engine/v1/orders/$id/deliveries/downloaded': {
       id: '/api/public/engine/v1/orders/$id/deliveries/downloaded'
       path: '/api/public/engine/v1/orders/$id/deliveries/downloaded'
@@ -869,6 +890,8 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicEngineV1OrdersIdDeliveriesDecisionOutcomeRoute,
   ApiPublicEngineV1OrdersIdDeliveriesDispatchedRoute:
     ApiPublicEngineV1OrdersIdDeliveriesDispatchedRoute,
+  ApiPublicEngineV1OrdersIdDeliveriesDownloadLinkRoute:
+    ApiPublicEngineV1OrdersIdDeliveriesDownloadLinkRoute,
   ApiPublicEngineV1OrdersIdDeliveriesDownloadedRoute:
     ApiPublicEngineV1OrdersIdDeliveriesDownloadedRoute,
   ApiPublicEngineV1OrdersIdDeliveriesStageRoute:

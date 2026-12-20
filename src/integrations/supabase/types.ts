@@ -73,6 +73,42 @@ export type Database = {
         }
         Relationships: []
       }
+      delivery_download_links: {
+        Row: {
+          delivery_id: string
+          erased_at: string | null
+          link_id: string
+          received_at: string
+          url_ciphertext: string | null
+          url_fingerprint: string
+        }
+        ComputedFields: never
+        Insert: {
+          delivery_id: string
+          erased_at?: string | null
+          link_id: string
+          received_at?: string
+          url_ciphertext?: string | null
+          url_fingerprint: string
+        }
+        Update: {
+          delivery_id?: string
+          erased_at?: string | null
+          link_id?: string
+          received_at?: string
+          url_ciphertext?: string | null
+          url_fingerprint?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "delivery_download_links_delivery_id_fkey"
+            columns: ["delivery_id"]
+            isOneToOne: true
+            referencedRelation: "order_deliveries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       engine_idempotency_keys: {
         Row: {
           created_at: string
@@ -143,6 +179,8 @@ export type Database = {
           created_at: string
           delivery_version: string
           dispatched_at: string | null
+          download_email_sent_at: string | null
+          download_link_received_at: string | null
           downloaded_at: string | null
           engine_outcomes: NonNullable<Json>
           id: string
@@ -178,6 +216,8 @@ export type Database = {
           created_at?: string
           delivery_version: string
           dispatched_at?: string | null
+          download_email_sent_at?: string | null
+          download_link_received_at?: string | null
           downloaded_at?: string | null
           engine_outcomes?: NonNullable<Json>
           id?: string
@@ -212,6 +252,8 @@ export type Database = {
           created_at?: string
           delivery_version?: string
           dispatched_at?: string | null
+          download_email_sent_at?: string | null
+          download_link_received_at?: string | null
           downloaded_at?: string | null
           engine_outcomes?: NonNullable<Json>
           id?: string
@@ -288,6 +330,7 @@ export type Database = {
           delivered_at: string | null
           delivery_link: string | null
           editing_instructions: string
+          editing_style: string | null
           id: string
           masv_upload_link: string | null
           order_reference: string
@@ -315,6 +358,7 @@ export type Database = {
           delivered_at?: string | null
           delivery_link?: string | null
           editing_instructions?: string
+          editing_style?: string | null
           id?: string
           masv_upload_link?: string | null
           order_reference?: string
@@ -341,6 +385,7 @@ export type Database = {
           delivered_at?: string | null
           delivery_link?: string | null
           editing_instructions?: string
+          editing_style?: string | null
           id?: string
           masv_upload_link?: string | null
           order_reference?: string
@@ -730,6 +775,17 @@ export type Database = {
           p_order_id: string
           p_outcome: string
           p_reason: string
+        }
+        Returns: Json
+      }
+      engine_record_download_link: {
+        Args: {
+          p_delivery_version: string
+          p_link_id: string
+          p_masv_package_id: string
+          p_order_id: string
+          p_url_ciphertext: string
+          p_url_fingerprint: string
         }
         Returns: Json
       }

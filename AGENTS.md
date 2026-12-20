@@ -50,7 +50,7 @@ use the editor.
 
 - Stripe payments reach the app only through src/routes/api/public/stripe-webhook.ts; rules in src/lib/stripe-webhook.ts (pure, tested), database/Stripe access in stripe-webhook.server.ts. The signed event only names a Checkout Session; every order decision comes from records fetched from Stripe server-side and from the pricing catalogue, and the unique orders.stripe_payment_reference is the duplicate guard, so nothing a browser sends can create or price an order.
 - A session Stripe says is paid is never dropped silently: refusals go to stripe_payment_exceptions (no customer details). Orders are saved only through create_stripe_order (one transaction, service-role only); temporary failures answer 500, permanent ones 200, and admin reprocessing runs the same processCheckoutSession rules.
-- Webhook logs are one JSON line per delivery with Stripe event and session references, type, outcome and reason; never log request bodies, signatures, keys or customer details.
+- Webhook logs: one JSON line per delivery (Stripe references, type, outcome, reason); never bodies, signatures, keys or customer details.
 
 - Keep owner-approved policy text (refunds, future terms) word for word in its own file under src/lib/, rendered by a leaf route and linked from the shared footer, so legal wording is never paraphrased by page code.
 
@@ -59,8 +59,10 @@ use the editor.
 
 - Photographer accounts are created only by server code after a paid order (ensurePhotographerAccount); /account reads only own rows through RLS, so public sign-up stays off.
 - Delivery decisions go only through decideOrderDelivery (admin checked, signed server-side; rules in src/lib/delivery-decision.ts); order status follows delivery status by database trigger.
-- Automated-step emails go through src/lib/notifications.server.ts and never throw; Connections are computed in src/lib/connection-status.ts from recorded facts, never Active from configuration alone.
+- Automated-step emails go through notifications.server.ts and never throw; Connections come from recorded facts in connection-status.ts, never Active from configuration alone.
 
 - Upload invitations: rules in src/lib/upload-invitations.ts (pure, tested), database/email access in upload-invitations.server.ts, every MASV call in masv.server.ts only. The personal link is stored as a hash; an order is marked received only through record_upload_confirmation after MASV's own package list reports "finalized", never on the browser's word.
 
 - The engine API (src/routes/api/public/engine/v1, all via respondToEngine) follows the engine's contract: src/test/fixtures/website_contract.json is authoritative and engine-contract.test.ts must reproduce it byte for byte. Rules in engine-api.ts (pure), signing in engine-auth.ts and delivery-approval.ts.
+
+- The engine's download link is secret: sealed by src/lib/download-link.ts into delivery_download_links, opened only by notifyDeliveryReady, erased after use; never in answers, logs or admin screens.

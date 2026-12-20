@@ -5,7 +5,7 @@ import { CONTACT } from '@/lib/email-templates/shared';
 import { MasvError, createPortalPackage, portalFormFields, portalPackageStates, resolvePortal, submitPortalForm } from '@/lib/masv.server';
 import { alertOwner, notifyFilesReceived } from '@/lib/notifications.server';
 import {
-  canStartAttempt, confirmOpenAttempts, expiryFor, hashInvitationToken, invitationLink, invitationState, isInvitationToken, newInvitationToken,
+  canStartAttempt, confirmOpenAttempts, editingStyleOptions, expiryFor, hasOrderReferenceField, hashInvitationToken, invitationLink, invitationState, isInvitationToken, newInvitationToken,
   packageDescription, packageName, portalFormResponse, uploadsReadiness,
   type AttemptStatus, type ConfirmationResult, type InvitationState, type InvitationStatus, type OpenAttempt, type ProjectInfo, type StartRefusal,
 } from '@/lib/upload-invitations';
@@ -102,7 +102,7 @@ export async function revokeInvitationForOrder(orderId: string): Promise<{ revok
 
 // ---- The customer's upload page ----------------------------------------------------------------------------
 
-const INVITATION_SELECT = 'id, order_id, status, expires_at, opened_at, order:orders!inner(id, order_reference, package_name, photograph_count, wedding_date, project_name, style_preferences, editing_instructions, photographer:photographers!inner(email))';
+const INVITATION_SELECT = 'id, order_id, status, expires_at, opened_at, order:orders!inner(id, order_reference, package_name, photograph_count, wedding_date, project_name, editing_style, style_preferences, editing_instructions, photographer:photographers!inner(email, name, business_name))';
 const ATTEMPT_SELECT = 'id, masv_package_id, status, started_at, last_seen_at, reported_at';
 
 type Loaded = NonNullable<Awaited<ReturnType<typeof loadByToken>>>;
@@ -170,7 +170,9 @@ export type UploadView =
       uploadsOpen: boolean;
       /** The browser reported a finished upload that MASV has not confirmed yet. */
       awaitingConfirmation: boolean;
-      info: { weddingDate: string; projectName: string; editingPreferences: string; specialInstructions: string } | null;
+      info: { weddingDate: string; projectName: string; editingPreferences: string; specialInstructions: string; editingStyle: string } | null;
+      /** The editing styles the MASV portal form offers; the customer picks one when there are any. */
+      styleOptions: string[];
     };
 
 /** What the upload page shows for a link. An unknown link reveals nothing. */
@@ -192,19 +194,31 @@ export async function viewInvitation(token: unknown): Promise<UploadView> {
   }
   const order = loaded.invitation.order;
   const state = invitationState(recordOf(loaded), new Date());
+  const ready = await uploadReadiness();
+  let styleOptions: string[] = [];
+  const apiKey = process.env['MASV_API_KEY'];
+  if (state === 'active' && ready.ready && apiKey) {
+    try {
+      const portal = await resolvePortal(ready.subdomain);
+      if (portal) styleOptions = editingStyleOptions(await portalFormFields(portal.id, apiKey));
+    } catch {
+      // The page still loads; starting the upload asks MASV again and refuses if a style is needed.
+    }
+  }
   return {
     state,
     orderReference: order.order_reference,
     packageName: order.package_name,
     photographs: order.photograph_count,
     expiresAt: loaded.invitation.expires_at,
-    uploadsOpen: (await uploadReadiness()).ready,
+    uploadsOpen: ready.ready,
+    styleOptions,
     awaitingConfirmation: loaded.attempts.some((attempt) => attempt.status === 'reported'),
-    info: state === 'active' ? { weddingDate: order.wedding_date ?? '', projectName: order.project_name ?? '', editingPreferences: order.style_preferences, specialInstructions: order.editing_instructions } : null,
+    info: state === 'active' ? { weddingDate: order.wedding_date ?? '', projectName: order.project_name ?? '', editingPreferences: order.style_preferences, specialInstructions: order.editing_instructions, editingStyle: order.editing_style ?? '' } : null,
   };
 }
 
-export type StartResult = { ok: true; attemptId: string; packageId: string; packageToken: string } | { ok: false; reason: StartRefusal | 'invalid' | 'uploads_closed' | 'upload_unavailable' };
+export type StartResult = { ok: true; attemptId: string; packageId: string; packageToken: string } | { ok: false; reason: StartRefusal | 'invalid' | 'uploads_closed' | 'upload_unavailable' | 'style_required' };
 
 /**
  * Saves the project information against the order and opens one MASV package for this upload. The package
@@ -230,19 +244,22 @@ export async function startAttempt(token: unknown, info: ProjectInfo, files: { c
   const apiKey = process.env['MASV_API_KEY'];
   if (!ready.ready || !apiKey) return { ok: false, reason: 'uploads_closed' };
 
-  const { error: saveError } = await supabaseAdmin.from('orders').update({ wedding_date: info.weddingDate, project_name: info.projectName, style_preferences: info.editingPreferences, editing_instructions: info.specialInstructions, project_info_submitted_at: new Date().toISOString() }).eq('id', order.id);
-  if (saveError) throw new Error(`project information could not be saved: ${saveError.code}`);
-  await recordEvent(invitation.id, order.id, 'project_info_saved');
-
   try {
     const portal = await resolvePortal(ready.subdomain);
     if (!portal) throw new MasvError('portal_lookup', 404);
     const name = packageName(order.order_reference, info.projectName);
     const description = packageDescription(order.order_reference, order.package_name, info);
     const fields = await portalFormFields(portal.id, apiKey);
+    // A style is taken only from the portal's own list, and one is needed whenever the portal offers a list.
+    const styles = editingStyleOptions(fields);
+    if (styles.length ? !styles.includes(info.editingStyle) : info.editingStyle !== '') return { ok: false, reason: 'style_required' };
+    const { error: saveError } = await supabaseAdmin.from('orders').update({ wedding_date: info.weddingDate, project_name: info.projectName, editing_style: info.editingStyle || null, style_preferences: info.editingPreferences, editing_instructions: info.specialInstructions, project_info_submitted_at: new Date().toISOString() }).eq('id', order.id);
+    if (saveError) throw new Error(`project information could not be saved: ${saveError.code}`);
+    await recordEvent(invitation.id, order.id, 'project_info_saved');
     let formDataId: string | null = null;
     if (fields.length) {
-      const response = portalFormResponse(fields, { ...info, orderReference: order.order_reference, packageName: name, description, senderEmail: order.photographer.email });
+      const customer = order.photographer;
+      const response = portalFormResponse(fields, { ...info, orderReference: order.order_reference, packageName: name, description, senderEmail: customer.email, studioName: customer.business_name || customer.name || customer.email });
       if (!response.ok) {
         await recordEvent(invitation.id, order.id, 'attempt_not_started', { because: 'portal_form_unmatched', fields: response.unmatched.map((label) => label.slice(0, 80)) });
         await alertOwner(`masv-form-${ready.subdomain}`, 'The MASV portal form has a question the website cannot answer', `A customer could not start an upload because the portal form requires: ${response.unmatched.join(', ').slice(0, 300)}. Make those fields optional in MASV or tell us what they should contain.`, `/admin/orders/${order.id}`, 'Open the order');
@@ -339,7 +356,7 @@ export async function recheckOrderUploads(orderId: string): Promise<{ open: numb
 }
 
 /** For the Settings page: whether MASV itself recognises the saved portal address. Never returns a key. */
-export async function checkPortalWithMasv(): Promise<{ status: 'no_portal' | 'not_found' | 'unreachable' | 'found'; name?: string; apiKeySet: boolean; formFields?: number; unmatchedFields?: string[]; keyAccepted?: boolean }> {
+export async function checkPortalWithMasv(): Promise<{ status: 'no_portal' | 'not_found' | 'unreachable' | 'found'; name?: string; apiKeySet: boolean; formFields?: number; unmatchedFields?: string[]; keyAccepted?: boolean; orderReferenceField?: boolean }> {
   const apiKey = process.env['MASV_API_KEY'];
   const { data } = await supabaseAdmin.from('admin_settings').select('masv_upload_portal_url').maybeSingle();
   const ready = uploadsReadiness(data?.masv_upload_portal_url ?? null, true);
@@ -350,8 +367,8 @@ export async function checkPortalWithMasv(): Promise<{ status: 'no_portal' | 'no
     if (!apiKey) return { status: 'found', name: portal.name, apiKeySet: false };
     try {
       const fields = await portalFormFields(portal.id, apiKey);
-      const sample = portalFormResponse(fields, { weddingDate: '2026-01-01', projectName: 'x', editingPreferences: 'x', specialInstructions: '', orderReference: 'x', packageName: 'x', description: 'x', senderEmail: 'x@example.com' });
-      return { status: 'found', name: portal.name, apiKeySet: true, keyAccepted: true, formFields: fields.length, unmatchedFields: sample.ok ? [] : sample.unmatched };
+      const sample = portalFormResponse(fields, { weddingDate: '2026-01-01', projectName: 'x', editingPreferences: 'x', specialInstructions: '', editingStyle: editingStyleOptions(fields)[0] ?? '', orderReference: 'x', packageName: 'x', description: 'x', senderEmail: 'x@example.com', studioName: 'x' });
+      return { status: 'found', name: portal.name, apiKeySet: true, keyAccepted: true, formFields: fields.length, unmatchedFields: sample.ok ? [] : sample.unmatched, orderReferenceField: hasOrderReferenceField(fields) };
     } catch {
       return { status: 'found', name: portal.name, apiKeySet: true, keyAccepted: false };
     }

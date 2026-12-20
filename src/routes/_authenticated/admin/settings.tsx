@@ -127,6 +127,7 @@ function UploadPortal() {
       if (!result.apiKeySet) return setChecked(`${portal} The MASV key has not been added yet, so completed uploads cannot be confirmed and no invitations are sent.`);
       if (!result.keyAccepted) return setChecked(`${portal} MASV did not accept the saved key for this portal; check that it belongs to the same MASV team.`);
       if (result.unmatchedFields?.length) return setChecked(`${portal} The key works, but the portal form requires fields the website cannot fill in: ${result.unmatchedFields.join(', ')}.`);
+      if (result.orderReferenceField === false) return setChecked(`${portal} The key works, but the portal form has no field named orvell_order_reference yet, so the order reference is carried only in the package name and message.`);
       setChecked(`${portal} The key works${result.formFields ? ' and the portal form can be filled in from the customer’s project information' : ''}. No upload has been tested by this check.`);
     },
     onError: () => setChecked('The check could not be run. Nothing was changed.'),

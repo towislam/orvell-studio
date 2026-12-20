@@ -87,6 +87,7 @@ export function UploadInvitationPanel({ order }: { order: OrderRow }) {
             {current.completed_at && <div><dt>Upload completed</dt><dd>{formatDate(current.completed_at, true)}</dd></div>}
             <div><dt>Wedding date</dt><dd>{formatDate(order.wedding_date)}</dd></div>
             <div><dt>Project name</dt><dd>{order.project_name || '—'}</dd></div>
+            <div><dt>Editing style</dt><dd>{order.editing_style || '—'}</dd></div>
             <div><dt>Project information</dt><dd>{order.project_info_submitted_at ? `Submitted ${formatDate(order.project_info_submitted_at, true)}` : 'Not submitted'}</dd></div>
           </dl>
           {attempts.length > 0 && (

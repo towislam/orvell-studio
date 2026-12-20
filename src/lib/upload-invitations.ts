@@ -78,6 +78,8 @@ export const projectInfoSchema = z.object({
   projectName: z.string().trim().min(1, 'Enter a project name.').max(120, 'Keep the project name under 120 characters.'),
   editingPreferences: z.string().trim().min(1, 'Describe your editing preferences.').max(5000, 'Keep this under 5,000 characters.'),
   specialInstructions: z.string().trim().max(5000, 'Keep this under 5,000 characters.'),
+  /** One of the styles the portal form offers; empty when the portal offers none. */
+  editingStyle: z.string().trim().max(120).default(''),
 });
 export type ProjectInfo = z.infer<typeof projectInfoSchema>;
 
@@ -87,7 +89,9 @@ export function packageName(orderReference: string, projectName: string): string
 }
 
 export function packageDescription(orderReference: string, orderPackage: string, info: ProjectInfo): string {
-  const lines = [`ORVELL Studio order ${orderReference} (${orderPackage})`, `Wedding date: ${info.weddingDate}`, `Editing preferences: ${info.editingPreferences}`];
+  const lines = [`ORVELL Studio order ${orderReference} (${orderPackage})`, `Wedding date: ${info.weddingDate}`];
+  if (info.editingStyle) lines.push(`Editing style: ${info.editingStyle}`);
+  lines.push(`Editing preferences: ${info.editingPreferences}`);
   if (info.specialInstructions) lines.push(`Special editing instructions: ${info.specialInstructions}`);
   return lines.join('\n').slice(0, 2000);
 }
@@ -107,30 +111,51 @@ export function portalSubdomain(address: string | null | undefined): string | nu
   }
 }
 
-export type PortalFormField = { name: string; label: string; type: string; visibility: string };
-export type FormValues = ProjectInfo & { orderReference: string; packageName: string; description: string; senderEmail: string };
+export type PortalFormField = { name: string; label: string; type: string; visibility: string; options?: string[] };
+export type FormValues = ProjectInfo & { orderReference: string; packageName: string; description: string; senderEmail: string; studioName: string };
+
+/** The exact name of the portal form field that carries the order reference to the production engine. */
+export const ORDER_REFERENCE_FIELD = 'orvell_order_reference';
+
+const fieldText = (field: PortalFormField) => `${field.label} ${field.name.replace(/_/g, ' ')}`.toLowerCase();
+const isStyleChoice = (field: PortalFormField) => field.type === 'dropdown' && /\bstyle\b/.test(fieldText(field));
+const isWrittenPreferences = (field: PortalFormField) => field.type !== 'dropdown' && !/\bspecial\b|\binstructions?\b/.test(fieldText(field)) && /\bpreferences?\b|\bstyle\b|\bediting\b/.test(fieldText(field));
+
+/** The editing styles the portal form lets a customer choose from; empty when it has no such list. */
+export function editingStyleOptions(fields: PortalFormField[]): string[] {
+  return fields.find((field) => isStyleChoice(field) && field.visibility !== 'hidden' && field.visibility !== 'readonly')?.options ?? [];
+}
+
+/** Whether the portal form has the field that carries the order reference under its exact name. */
+export const hasOrderReferenceField = (fields: PortalFormField[]) => fields.some((field) => field.name === ORDER_REFERENCE_FIELD);
 
 /**
- * Answers the portal's own form with the customer's project information, matching each field by its kind
- * or its label. A required field that cannot be matched stops the upload rather than sending a guess.
+ * Answers the portal's own form with the customer's project information, matching each field by its exact
+ * name, its kind or its label. A list field only ever receives one of its own choices. A required field that
+ * cannot be matched stops the upload rather than sending a guess.
  */
 export function portalFormResponse(fields: PortalFormField[], values: FormValues): { ok: true; body: Record<string, { value: string }> } | { ok: false; unmatched: string[] } {
   const body: Record<string, { value: string }> = {};
   const unmatched: string[] = [];
+  // Without a field of its own, the customer's written preferences travel with the instructions.
+  const instructions = fields.some(isWrittenPreferences) ? values.specialInstructions || 'None' : [values.editingPreferences, values.specialInstructions].filter(Boolean).join('\n\n');
   for (const field of fields) {
     if (field.visibility === 'hidden' || field.visibility === 'readonly') continue;
-    const text = `${field.label} ${field.name}`.toLowerCase();
+    const text = fieldText(field);
     const value =
-      field.type === 'package_name' ? values.packageName
+      field.name === ORDER_REFERENCE_FIELD ? values.orderReference
+      : field.type === 'package_name' ? values.packageName
       : field.type === 'package_description' ? values.description
       : field.type === 'sender_email' || field.type === 'email' ? values.senderEmail
+      : field.type === 'dropdown' ? (isStyleChoice(field) && (field.options ?? []).includes(values.editingStyle) ? values.editingStyle : null)
       : /\border\b|\breference\b/.test(text) ? values.orderReference
       : field.type === 'date' || /\bwedding\b|\bdate\b/.test(text) ? values.weddingDate.replace(/-/g, '/')
       : /\bproject\b/.test(text) ? values.projectName
-      : /\bspecial\b|\binstructions?\b/.test(text) ? values.specialInstructions || 'None'
+      : /\bstudio\b|\bbusiness\b|\bphotographer\b/.test(text) ? values.studioName
+      : /\bspecial\b|\binstructions?\b/.test(text) ? instructions
       : /\bpreferences?\b|\bstyle\b|\bediting\b/.test(text) ? values.editingPreferences
       : null;
-    if (value !== null) body[field.name] = { value };
+    if (value) body[field.name] = { value };
     else if (field.visibility === 'required') unmatched.push(field.label || field.name);
   }
   return unmatched.length ? { ok: false, unmatched } : { ok: true, body };

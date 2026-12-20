@@ -59,7 +59,7 @@ describe('customer upload page', () => {
     addPhoto();
     submit();
     expect(await screen.findByRole('alert')).toHaveTextContent('This upload link has expired.');
-    expect(server.start).toHaveBeenCalledWith({ data: { token: 't'.repeat(43), info: { weddingDate: '2027-06-12', projectName: 'Clarke & Shaw', editingPreferences: 'Warm and natural', specialInstructions: '' }, fileCount: 1, totalBytes: 9 } });
+    expect(server.start).toHaveBeenCalledWith({ data: { token: 't'.repeat(43), info: { weddingDate: '2027-06-12', projectName: 'Clarke & Shaw', editingPreferences: 'Warm and natural', specialInstructions: '', editingStyle: '' }, fileCount: 1, totalBytes: 9 } });
     expect(masv.created).toEqual([]);
   });
 
@@ -99,5 +99,21 @@ describe('customer upload page', () => {
     expect(await screen.findByRole('button', { name: 'Start Upload' })).toBeInTheDocument();
     await waitFor(() => expect(server.fail).toHaveBeenCalledWith({ data: { token: 't'.repeat(43), attemptId: 'attempt-1', reason: 'cancelled' } }));
     expect(server.finish).not.toHaveBeenCalled();
+  });
+
+  it('offers the portal form styles and does not start until one is chosen', async () => {
+    server.start.mockResolvedValue({ ok: false, reason: 'expired' });
+    render(<UploadForm token={'t'.repeat(43)} orderReference="ORV-2026-0007" info={null} styleOptions={['Soft Film', 'Dark Cinematic']} awaitingConfirmation={false} onRecheck={() => undefined} />);
+    fireEvent.change(screen.getByLabelText('Wedding date'), { target: { value: '2027-06-12' } });
+    fireEvent.change(screen.getByLabelText('Project name'), { target: { value: 'Clarke & Shaw' } });
+    fireEvent.change(screen.getByLabelText('Editing preferences'), { target: { value: 'Warm and natural' } });
+    addPhoto();
+    submit();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Choose an editing style.');
+    expect(server.start).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Editing style'), { target: { value: 'Soft Film' } });
+    submit();
+    await waitFor(() => expect(server.start).toHaveBeenCalledTimes(1));
+    expect(server.start.mock.calls[0]?.[0]).toMatchObject({ data: { info: { editingStyle: 'Soft Film' } } });
   });
 });

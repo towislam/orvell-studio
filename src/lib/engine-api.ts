@@ -1,7 +1,8 @@
 import type { WorkflowStatus } from '@/lib/order-workflow';
+import { isMasvDownloadUrl } from '@/lib/download-link';
 import { authenticateEngineRequest, ENGINE_MAX_BODY_BYTES, ENGINE_PREFIX, splitRawUrl, type EngineRequest } from '@/lib/engine-auth';
 
-// Rules for the production engine API: the seven routes of the engine's contract. Pure: the database and
+// Rules for the production engine API: the seven routes of the engine's contract and the download-link handoff. Pure: the database and
 // keys are supplied by the caller so the rules can be tested.
 // The engine can read orders, stage a delivery, acknowledge the owner's decision and report what MASV did.
 // It has no way to approve a delivery.
@@ -30,10 +31,12 @@ export type EngineDeps = {
   loadDelivery: (orderId: string, deliveryVersion: string) => Promise<{ status: string; masvPackageId: string | null } | null>;
   markDispatched: (input: { orderId: string; deliveryVersion: string; approvalNonce: string; manifestChecksum: string; masvPackageId: string; masvTransferId: string | null }) => Promise<RpcResult>;
   markDownloaded: (input: { orderId: string; deliveryVersion: string; masvPackageId: string; evidence: unknown }) => Promise<RpcResult>;
+  /** Stores the download link encrypted. The address goes nowhere else: not into answers, logs or stored responses. */
+  recordDownloadLink: (input: { orderId: string; deliveryVersion: string; masvPackageId: string; linkId: string; downloadUrl: string }) => Promise<RpcResult>;
 };
 
 /** What the caller should do after a first-time result; never set on a repeated request. */
-export type EngineEffect = { kind: 'staged'; deliveryId: string } | { kind: 'dispatched'; orderId: string } | { kind: 'approval_refused'; orderId: string; deliveryVersion: string };
+export type EngineEffect = { kind: 'staged'; deliveryId: string } | { kind: 'download_link'; deliveryId: string } | { kind: 'approval_refused'; orderId: string; deliveryVersion: string };
 
 export type EngineResponse = {
   status: number;
@@ -51,7 +54,7 @@ const CHECKSUM = /^[0-9a-f]{64}$/;
 const VERSION = /^[1-9]\d{0,8}$/;
 const MASV_ID = /^[A-Za-z0-9_-]{1,200}$/;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/;
-const ORDER_ROUTE = new RegExp(`^${ENGINE_PREFIX}/orders/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/(contact|deliveries/stage|deliveries/decision-outcome|deliveries/dispatched|deliveries/downloaded)$`);
+const ORDER_ROUTE = new RegExp(`^${ENGINE_PREFIX}/orders/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/(contact|deliveries/stage|deliveries/decision-outcome|deliveries/dispatched|deliveries/downloaded|deliveries/download-link)$`);
 // The website's order statuses as the engine names them. Only the upload stage is named differently
 // (the engine's "awaiting_upload"); every other status, including delivered and completed, is the same word.
 // The website's own statuses and workflow are unchanged; this only translates what the engine reads.
@@ -68,6 +71,7 @@ export const ENGINE_WORKFLOW_STATUS: Record<WorkflowStatus, string> = {
 export const toEngineWorkflowStatus = (status: unknown): unknown =>
   typeof status === 'string' && Object.hasOwn(ENGINE_WORKFLOW_STATUS, status) ? ENGINE_WORKFLOW_STATUS[status as WorkflowStatus] : status;
 
+const LINK_FIELDS = ['delivery_version', 'masv_package_id', 'link_id', 'download_url'];
 const STAGE_FIELDS = ['order_reference', 'recipient_email', 'delivery_version', 'photo_count', 'manifest_checksum', 'qc'];
 
 type Body = Record<string, unknown>;
@@ -140,7 +144,7 @@ export async function handleEngineRequest(request: EngineRequest, deps: EngineDe
     return reply(200, { email: order.email }, endpoint, `contact_${json['purpose']}`, orderId);
   }
 
-  // The four reports: each carries an Idempotency-Key that belongs to the first request that used it.
+  // The reports: each carries an Idempotency-Key that belongs to the first request that used it.
   const idempotencyKey = (request.header('idempotency-key') ?? '').toLowerCase();
   if (!UUID.test(idempotencyKey)) return reply(400, { error: 'idempotency_key_required' }, endpoint, 'idempotency_key_required', orderId);
   const same = (stored: StoredResponse) => stored.method === request.method && stored.endpoint === path && stored.bodyHash === auth.bodyHash;
@@ -205,10 +209,30 @@ export async function handleEngineRequest(request: EngineRequest, deps: EngineDe
     if (!packageId || !MASV_ID.test(packageId)) return finish(400, { error: 'invalid_body' });
     const transferId = text(json['masv_transfer_id']);
     const result = await deps.markDispatched({ orderId, deliveryVersion, approvalNonce: approvalNonce.toLowerCase(), manifestChecksum: checksum, masvPackageId: packageId, masvTransferId: transferId && MASV_ID.test(transferId) ? transferId : null });
-    if (result.outcome === 'dispatched') return finish(200, { outcome: 'dispatched' }, { kind: 'dispatched', orderId });
+    if (result.outcome === 'dispatched') return finish(200, { outcome: 'dispatched' });
     if (result.outcome === 'already_dispatched') return finish(200, { outcome: 'already_dispatched' });
     if (result.outcome === 'delivery_not_found') return finish(404, { outcome: 'delivery_not_found' });
     return finish(409, { outcome: result.outcome === 'package_in_use' ? 'package_in_use' : 'not_approved' });
+  }
+
+  // download-link: the engine hands over the address the customer downloads from. It is accepted only for a
+  // delivery MASV has already sent, for exactly that package, and once; the delivery email follows it.
+  if (endpoint === 'download-link') {
+    if (Object.keys(json).some((key) => !LINK_FIELDS.includes(key))) return finish(400, { error: 'unexpected_field' });
+    const linkId = text(json['link_id']);
+    if (deliveryVersion === null || !VERSION.test(deliveryVersion) || !packageId || !MASV_ID.test(packageId) || !linkId || !MASV_ID.test(linkId)) return finish(400, { error: 'invalid_body' });
+    const downloadUrl = json['download_url'];
+    if (!isMasvDownloadUrl(downloadUrl)) return finish(400, { error: 'invalid_download_url' });
+    if (!delivery) return finish(404, { outcome: 'delivery_not_found' });
+    if (delivery.status !== 'dispatched' && delivery.status !== 'downloaded') return finish(409, { outcome: 'not_dispatched' });
+    if (delivery.masvPackageId !== packageId) return finish(409, { outcome: 'package_mismatch' });
+    const result = await deps.recordDownloadLink({ orderId, deliveryVersion, masvPackageId: packageId, linkId, downloadUrl });
+    const deliveryId = typeof result['delivery_id'] === 'string' ? result['delivery_id'] : null;
+    if (result.outcome === 'received') return finish(200, { outcome: 'received' }, deliveryId ? { kind: 'download_link', deliveryId } : undefined);
+    // The same link again changes nothing. The email is tried again only if it has never gone out.
+    if (result.outcome === 'already_received') return finish(200, { outcome: 'already_received' }, deliveryId && result['emailed'] !== true ? { kind: 'download_link', deliveryId } : undefined);
+    if (result.outcome === 'delivery_not_found') return finish(404, { outcome: 'delivery_not_found' });
+    return finish(409, { outcome: result.outcome === 'not_dispatched' || result.outcome === 'package_mismatch' ? result.outcome : 'link_conflict' });
   }
 
   // downloaded: the only report that completes an order, and only with evidence that came from MASV itself.

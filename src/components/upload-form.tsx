@@ -6,7 +6,7 @@ import { Progress } from '@/components/ui/progress';
 import { keepUploadAttemptAlive, reportUploadFailed, reportUploadFinished, startUploadAttempt } from '@/lib/upload-invitation.functions';
 import { projectInfoSchema } from '@/lib/upload-invitations';
 
-type Info = { weddingDate: string; projectName: string; editingPreferences: string; specialInstructions: string };
+type Info = { weddingDate: string; projectName: string; editingPreferences: string; specialInstructions: string; editingStyle?: string };
 type Phase = 'form' | 'starting' | 'uploading' | 'paused' | 'stalled' | 'confirming' | 'received' | 'awaiting' | 'kept_aside';
 type Picked = { id: string; file: File; path: string };
 
@@ -19,6 +19,7 @@ const refusals: Record<string, string> = {
   upload_in_progress: 'An upload for this order is already running in another window or device. Let it finish, or close it and try again in a few minutes.',
   awaiting_confirmation: 'Your last upload finished and is being confirmed. Please check again in a few minutes before starting another.',
   uploads_closed: 'Uploads are not available at the moment. Please try again later.',
+  style_required: 'Choose an editing style.',
   upload_unavailable: 'The upload could not be started. We have been told about it; please try again later or write to hello@orvellstudio.com.',
 };
 
@@ -29,7 +30,7 @@ function size(bytes: number): string {
 }
 
 /** The project information form and the upload itself. Files go straight from this browser to MASV. */
-export function UploadForm({ token, orderReference, info, awaitingConfirmation, onRecheck }: { token: string; orderReference: string; info: Info | null; awaitingConfirmation: boolean; onRecheck: () => void }) {
+export function UploadForm({ token, orderReference, info, styleOptions = [], awaitingConfirmation, onRecheck }: { token: string; orderReference: string; info: Info | null; styleOptions?: string[]; awaitingConfirmation: boolean; onRecheck: () => void }) {
   const start = useServerFn(startUploadAttempt);
   const keepAlive = useServerFn(keepUploadAttemptAlive);
   const finish = useServerFn(reportUploadFinished);
@@ -86,8 +87,9 @@ export function UploadForm({ token, orderReference, info, awaitingConfirmation, 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const parsed = projectInfoSchema.safeParse({ weddingDate: form.get('weddingDate'), projectName: form.get('projectName'), editingPreferences: form.get('editingPreferences'), specialInstructions: form.get('specialInstructions') ?? '' });
+    const parsed = projectInfoSchema.safeParse({ weddingDate: form.get('weddingDate'), projectName: form.get('projectName'), editingPreferences: form.get('editingPreferences'), specialInstructions: form.get('specialInstructions') ?? '', editingStyle: form.get('editingStyle') ?? '' });
     if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? 'Please complete the project information.');
+    if (styleOptions.length && !styleOptions.includes(parsed.data.editingStyle)) return setError(refusals['style_required'] ?? '');
     if (!files.length) return setError('Choose the photographs you want to upload.');
     setError('');
     setNotice('');
@@ -179,6 +181,14 @@ export function UploadForm({ token, orderReference, info, awaitingConfirmation, 
       <fieldset disabled={busy} className="contents">
         <div className="form-field"><label htmlFor="weddingDate">Wedding date</label><input id="weddingDate" name="weddingDate" type="date" required defaultValue={info?.weddingDate ?? ''} /></div>
         <div className="form-field"><label htmlFor="projectName">Project name</label><input id="projectName" name="projectName" maxLength={120} required placeholder="For example, the couple’s names" defaultValue={info?.projectName ?? ''} /></div>
+        {styleOptions.length > 0 && (
+          <div className="form-field form-wide"><label htmlFor="editingStyle">Editing style</label>
+            <select id="editingStyle" name="editingStyle" required defaultValue={info?.editingStyle && styleOptions.includes(info.editingStyle) ? info.editingStyle : ''}>
+              <option value="" disabled>Choose a style</option>
+              {styleOptions.map((style) => <option key={style} value={style}>{style}</option>)}
+            </select>
+          </div>
+        )}
         <div className="form-field form-wide"><label htmlFor="editingPreferences">Editing preferences</label><textarea id="editingPreferences" name="editingPreferences" maxLength={5000} required defaultValue={info?.editingPreferences ?? ''} /></div>
         <div className="form-field form-wide"><label htmlFor="specialInstructions">Special editing instructions (optional)</label><textarea id="specialInstructions" name="specialInstructions" maxLength={5000} defaultValue={info?.specialInstructions ?? ''} /></div>
         <div className="form-field"><label htmlFor="uploadFiles">Add photographs</label><input id="uploadFiles" type="file" multiple onChange={addFiles} /></div>
