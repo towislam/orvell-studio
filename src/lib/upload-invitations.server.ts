@@ -5,9 +5,9 @@ import { CONTACT } from '@/lib/email-templates/shared';
 import { MasvError, createPortalPackage, portalFormFields, portalPackageStates, resolvePortal, submitPortalForm } from '@/lib/masv.server';
 import { alertOwner, notifyFilesReceived } from '@/lib/notifications.server';
 import {
-  canStartAttempt, confirmOpenAttempts, editingStyleOptions, expiryFor, hasOrderReferenceField, hashInvitationToken, invitationLink, invitationState, isInvitationToken, newInvitationToken,
+  BACKGROUND_CHECK_BATCH, backgroundCheckCutoff, backgroundCheckInvitation, canStartAttempt, confirmOpenAttempts, editingStyleOptions, expiryFor, hasOrderReferenceField, hashInvitationToken, invitationLink, invitationState, isInvitationToken, newInvitationToken,
   packageDescription, packageName, portalFormResponse, uploadsReadiness,
-  type AttemptStatus, type ConfirmationResult, type InvitationState, type InvitationStatus, type OpenAttempt, type ProjectInfo, type StartRefusal,
+  type AttemptStatus, type BackgroundCheckOutcome, type ConfirmationResult, type InvitationState, type InvitationStatus, type OpenAttempt, type ProjectInfo, type StartRefusal,
 } from '@/lib/upload-invitations';
 
 // Database, email and MASV access for upload invitations. The rules themselves live in upload-invitations.ts.
@@ -127,19 +127,24 @@ const recordOf = (loaded: { invitation: { status: string; expires_at: string } }
  * Checks every open upload of one invitation against MASV's own record. Only a package MASV reports as
  * finalized is recorded; the first one uses the invitation up and moves the order on.
  */
-async function confirmWithMasv(invitation: { id: string; order_id: string; expires_at: string }, senderEmail: string, attempts: OpenAttempt[]): Promise<Record<string, ConfirmationResult>> {
+async function checkWithMasv(invitation: { id: string; order_id: string; expires_at: string }, senderEmail: string, attempts: OpenAttempt[]): Promise<{ checked: boolean; results: Record<string, ConfirmationResult> }> {
   const open = attempts.filter((attempt) => attempt.status === 'started' || attempt.status === 'reported');
-  if (!open.length) return {};
+  if (!open.length) return { checked: false, results: {} };
   const ready = await uploadReadiness();
   const apiKey = process.env['MASV_API_KEY'];
-  if (!ready.ready || !apiKey) return Object.fromEntries(open.map((attempt) => [attempt.id, 'unconfirmed' as const]));
+  if (!ready.ready || !apiKey) return { checked: false, results: Object.fromEntries(open.map((attempt) => [attempt.id, 'unconfirmed' as const])) };
   const earliest = Math.min(...open.map((attempt) => Date.parse(attempt.startedAt)));
   const { checked, results } = await confirmOpenAttempts({ expiresAt: invitation.expires_at }, attempts, {
     now: () => new Date(),
     async packageStates() {
-      const portal = await resolvePortal(ready.subdomain);
-      if (!portal) throw new MasvError('portal_lookup', 404);
-      return portalPackageStates(portal.id, apiKey, { sender: senderEmail, createdAfter: new Date(earliest - 5 * 60_000).toISOString() });
+      try {
+        const portal = await resolvePortal(ready.subdomain);
+        if (!portal) throw new MasvError('portal_lookup', 404);
+        return await portalPackageStates(portal.id, apiKey, { sender: senderEmail, createdAfter: new Date(earliest - 5 * 60_000).toISOString() });
+      } catch (error) {
+        log('error', { invitation: invitation.id, order: invitation.order_id, outcome: 'masv_unavailable', ...(error instanceof MasvError ? { step: error.step, status: error.status } : { step: 'unknown', status: 0 }) });
+        throw error;
+      }
     },
     async record(attemptId, outcome, completedAt) {
       const { data, error } = await supabaseAdmin.rpc('record_upload_confirmation', { p_attempt_id: attemptId, p_outcome: outcome, p_completed_at: completedAt });
@@ -155,8 +160,10 @@ async function confirmWithMasv(invitation: { id: string; order_id: string; expir
   if (outcomes.includes('verified')) await notifyFilesReceived(invitation.order_id, invitation.id);
   if (outcomes.includes('extra')) await alertOwner(`upload-extra-${invitation.id}`, 'A second upload arrived for one order', 'MASV confirmed another completed package for an order whose invitation was already used. The first upload counts; please check the extra package in MASV.', `/admin/orders/${invitation.order_id}`, 'Open the order');
   if (outcomes.includes('late')) await alertOwner(`upload-late-${invitation.id}`, 'An upload completed after its invitation ran out', 'MASV confirmed a package that finished outside the invitation’s 14 days and 24-hour allowance. The order was not marked as received; decide on the order page whether to accept it.', `/admin/orders/${invitation.order_id}`, 'Open the order');
-  return results;
+  return { checked, results };
 }
+
+const confirmWithMasv = async (invitation: { id: string; order_id: string; expires_at: string }, senderEmail: string, attempts: OpenAttempt[]) => (await checkWithMasv(invitation, senderEmail, attempts)).results;
 
 export type UploadView =
   | { state: 'invalid' }
@@ -353,6 +360,41 @@ export async function recheckOrderUploads(orderId: string): Promise<{ open: numb
     }
   }
   return { open, confirmed, masvReachable };
+}
+
+// ---- The background check ------------------------------------------------------------------------------------
+
+/**
+ * The invitations that still have an upload MASV has not confirmed and are inside their checking period,
+ * least recently checked first. Used by the scheduled background check; nothing here depends on a browser.
+ */
+export async function findOutstandingInvitations(): Promise<{ id: string }[]> {
+  const { data: attempts, error } = await supabaseAdmin.from('upload_attempts').select('invitation_id').in('status', ['started', 'reported']).order('last_checked_at', { ascending: true, nullsFirst: true }).order('started_at').limit(500);
+  if (error) throw new Error(`outstanding uploads could not be listed: ${error.code}`);
+  const ids = [...new Set(attempts.map((attempt) => attempt.invitation_id))];
+  if (!ids.length) return [];
+  const { data: invitations, error: invitationError } = await supabaseAdmin.from('upload_invitations').select('id').in('id', ids).gt('expires_at', backgroundCheckCutoff(new Date()).toISOString());
+  if (invitationError) throw new Error(`outstanding invitations could not be listed: ${invitationError.code}`);
+  const current = new Set(invitations.map((invitation) => invitation.id));
+  return ids.filter((id) => current.has(id)).slice(0, BACKGROUND_CHECK_BATCH).map((id) => ({ id }));
+}
+
+/**
+ * The background check of one invitation: the same MASV question and the same recording as every other
+ * check, so a finalized package is confirmed once and its email goes out once. Never throws.
+ */
+export async function recheckInvitationUploads(invitationId: string): Promise<{ outcome: BackgroundCheckOutcome }> {
+  try {
+    const { data: invitation, error } = await supabaseAdmin.from('upload_invitations').select('id, order_id, expires_at, order:orders!inner(photographer:photographers!inner(email))').eq('id', invitationId).maybeSingle();
+    if (error) throw new Error(`invitation lookup failed: ${error.code}`);
+    if (!invitation) return { outcome: 'skipped' };
+    const { outcome } = await backgroundCheckInvitation({ expiresAt: invitation.expires_at }, new Date(), async () => checkWithMasv(invitation, invitation.order.photographer.email, await loadAttempts(invitation.id)));
+    log(outcome === 'failed' ? 'error' : 'info', { invitation: invitation.id, order: invitation.order_id, source: 'background_check', outcome });
+    return { outcome };
+  } catch (error) {
+    log('error', { invitation: invitationId, source: 'background_check', outcome: 'failed', error: error instanceof Error ? error.message.slice(0, 120) : 'unknown' });
+    return { outcome: 'failed' };
+  }
 }
 
 /** For the Settings page: whether MASV itself recognises the saved portal address. Never returns a key. */

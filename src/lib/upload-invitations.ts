@@ -209,3 +209,40 @@ export async function confirmOpenAttempts(invitation: Pick<InvitationRecord, 'ex
   await deps.markChecked(open.map((attempt) => attempt.id));
   return { checked: true, results };
 }
+
+// ---- Checking outstanding uploads in the background ------------------------------------------------------
+
+/** The background check keeps asking this long after the grace period, so an upload ending right on it is still recorded. */
+export const BACKGROUND_CHECK_MARGIN_MS = 3_600_000;
+/** The most invitations one background run asks MASV about; the least recently checked go first. */
+export const BACKGROUND_CHECK_BATCH = 30;
+
+/** An invitation is still checked in the background until its 14 days, the 24-hour allowance and the margin have all passed. */
+export function isWithinBackgroundCheck(expiresAt: string, now: Date): boolean {
+  return now.getTime() < Date.parse(expiresAt) + COMPLETION_GRACE_HOURS * 3_600_000 + BACKGROUND_CHECK_MARGIN_MS;
+}
+/** Invitations that expire after this moment are still checked in the background. */
+export const backgroundCheckCutoff = (now: Date) => new Date(now.getTime() - COMPLETION_GRACE_HOURS * 3_600_000 - BACKGROUND_CHECK_MARGIN_MS);
+
+export type BackgroundCheckOutcome = 'confirmed' | 'nothing_new' | 'masv_unavailable' | 'skipped' | 'failed';
+
+/**
+ * One invitation's turn in the background check. It only decides whether to ask and reports what happened:
+ * the asking and recording are the same confirmOpenAttempts rules every other check uses. It never throws,
+ * so one invitation that cannot be checked does not stop the others.
+ */
+export async function backgroundCheckInvitation(
+  invitation: { expiresAt: string },
+  now: Date,
+  check: () => Promise<{ checked: boolean; results: Record<string, ConfirmationResult> }>,
+): Promise<{ outcome: BackgroundCheckOutcome; results: Record<string, ConfirmationResult> }> {
+  if (!isWithinBackgroundCheck(invitation.expiresAt, now)) return { outcome: 'skipped', results: {} };
+  try {
+    const { checked, results } = await check();
+    const outcomes = Object.values(results);
+    if (!checked && outcomes.length) return { outcome: 'masv_unavailable', results };
+    return { outcome: outcomes.some((result) => result !== 'unconfirmed') ? 'confirmed' : 'nothing_new', results };
+  } catch {
+    return { outcome: 'failed', results: {} };
+  }
+}
