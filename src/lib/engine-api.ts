@@ -10,7 +10,13 @@ import { authenticateEngineRequest, ENGINE_MAX_BODY_BYTES, ENGINE_PREFIX, splitR
 export type RpcResult = { outcome: string } & Record<string, unknown>;
 export type StoredResponse = { method: string; endpoint: string; bodyHash: string; status: number; body: unknown };
 export type EngineOrder = { orderReference: string; paymentStatus: string; email: string };
-export type ChangeRow = { order_id: string; changed_at: string } & Record<string, unknown>;
+export type ChangeRow = {
+  order_id: string;
+  changed_at: string;
+  /** Time MASV finalisation was verified, from the accepted upload attempt; never a manual status stamp. */
+  upload_received_at: string | null;
+  upload_masv_package_id: string | null;
+} & Record<string, unknown>;
 export type Cursor = { changed_at: string; order_id: string };
 
 export type EngineDeps = {

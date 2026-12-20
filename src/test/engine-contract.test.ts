@@ -68,7 +68,7 @@ function world() {
   const stored = new Map<string, StoredResponse>();
   const calls: string[] = [];
   const find = (version: string) => deliveries.find((item) => item.version === version);
-  const rows: ChangeRow[] = [1, 2, 3].map((n) => ({ order_id: `0f4f1c2e-7302-4a6b-9c1d-00000000000${n}`, changed_at: `2026-12-19T10:00:0${n}.000Z`, workflow_status: n === 3 ? 'completed' : 'awaiting_file_upload' }));
+  const rows: ChangeRow[] = [1, 2, 3].map((n) => ({ order_id: `0f4f1c2e-7302-4a6b-9c1d-00000000000${n}`, changed_at: `2026-12-19T10:00:0${n}.000Z`, workflow_status: n === 3 ? 'completed' : 'awaiting_file_upload', upload_received_at: n === 3 ? '2026-12-18T10:00:00.123456Z' : null, upload_masv_package_id: n === 3 ? 'MASV_Confirmed-123' : null }));
   const deps: EngineDeps = {
     secret: KEY, now: NOW,
     claimNonce: async (nonce) => !nonces.has(nonce) && Boolean(nonces.add(nonce)),
@@ -150,6 +150,13 @@ describe('Engine request authentication', () => {
 });
 
 describe('Order feed and contact', () => {
+  it('preserves confirmed upload fields through response mapping, including completed orders and nulls', async () => {
+    const feed = (await world().send('POST', 'orders/changes', {})).body as { orders: ChangeRow[] };
+    expect(feed.orders.map((order) => [order.upload_received_at, order.upload_masv_package_id])).toEqual([
+      [null, null], [null, null], ['2026-12-18T10:00:00.123456Z', 'MASV_Confirmed-123'],
+    ]);
+    expect(feed.orders[2]?.['workflow_status']).toBe('completed');
+  });
   it('pages through orders and returns the cursor for the next call', async () => {
     const { send } = world();
     const first = (await send('POST', 'orders/changes', { after: null, bootstrap: true, limit: 2 })).body as { orders: ChangeRow[]; next: unknown; more: boolean; as_of: string };
