@@ -59,10 +59,10 @@ use the editor.
 
 - Photographer accounts are created only by ensurePhotographerAccount after a paid order; /account reads own rows through RLS.
 - Delivery decisions go only through decideOrderDelivery (admin checked, signed server-side; rules in src/lib/delivery-decision.ts); order status follows delivery status by database trigger.
-- Automated-step emails go through notifications.server.ts and never throw; Connections come from recorded facts in connection-status.ts, never Active from configuration alone.
+- Automated-step emails go through notifications.server.ts and never throw; Connections come from recorded facts in connection-status.ts, never from configuration alone.
 
 - Upload invitations: rules in src/lib/upload-invitations.ts (pure, tested), database/email access in upload-invitations.server.ts, every MASV call in masv.server.ts only. The personal link is stored as a hash; an order is marked received only through record_upload_confirmation after MASV's own package list reports "finalized", never on the browser's word.
 
-- The engine API (src/routes/api/public/engine/v1, all via respondToEngine) follows the engine's contract: src/test/fixtures/website_contract.json is authoritative and engine-contract.test.ts must reproduce it byte for byte. Rules in engine-api.ts (pure), signing in engine-auth.ts and delivery-approval.ts.
+- The engine API (src/routes/api/public/engine/v1, via respondToEngine) follows src/test/fixtures/website_contract.json, reproduced byte for byte by engine-contract.test.ts; rules in engine-api.ts, signing in engine-auth.ts and delivery-approval.ts.
 
-- The engine's download link is secret: sealed by download-link.ts into delivery_download_links, opened only by notifyDeliveryReady, erased after use; never in answers, logs or admin.
+- The engine's download link is secret: sealed by download-link.ts, opened only in delivery-email.server.ts, erased after use; never in answers, logs or admin. The website alone retries that email (one startRun per delivery).

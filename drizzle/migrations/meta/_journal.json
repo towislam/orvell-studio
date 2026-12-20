@@ -92,6 +92,13 @@
       "when": 1797732420033,
       "tag": "0012_orders_editing_style",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797733500424,
+      "tag": "0013_delivery_email_retry_tracking",
+      "breakpoints": true
     }
   ]
 }

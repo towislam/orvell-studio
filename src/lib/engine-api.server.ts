@@ -2,7 +2,8 @@ import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import type { Json } from '@/integrations/supabase/types';
 import { signEngineResponse, splitRawUrl } from '@/lib/engine-auth';
 import { downloadUrlFingerprint, sealDownloadUrl } from '@/lib/download-link';
-import { alertOwner, eraseDownloadLink, notifyDeliveryReady, notifyDeliveryStaged } from '@/lib/notifications.server';
+import { notifyDeliveryReady } from '@/lib/delivery-email-start.server';
+import { alertOwner, eraseDownloadLink, notifyDeliveryStaged } from '@/lib/notifications.server';
 import { handleEngineRequest, type ChangeRow, type EngineDeps, type EngineEffect, type RpcResult, type StoredResponse } from '@/lib/engine-api';
 
 function rpcResult(data: Json | null, error: { code?: string } | null, what: string): RpcResult {

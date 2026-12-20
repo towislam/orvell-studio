@@ -59,7 +59,7 @@ export function DeliveryReview({ orderId }: { orderId: string }) {
             {current.approved_at && <div><dt>Approved</dt><dd>{formatDate(current.approved_at, true)}</dd></div>}
             {current.rejected_at && <div><dt>Rejected</dt><dd>{formatDate(current.rejected_at, true)}</dd></div>}
             {current.dispatched_at && <div><dt>Sent by MASV</dt><dd>{formatDate(current.dispatched_at, true)}</dd></div>}
-            {current.dispatched_at && <div><dt>Delivery email</dt><dd>{current.download_email_sent_at ? `Sent ${formatDate(current.download_email_sent_at, true)}` : current.download_link_received_at ? 'Download link received, email not sent' : 'Waiting for the download link'}</dd></div>}
+            {current.dispatched_at && <div><dt>Delivery email</dt><dd>{current.download_email_sent_at ? `Sent ${formatDate(current.download_email_sent_at, true)}` : current.download_email_failed_at ? `Not sent after ${current.download_email_attempts} attempts. The website has stopped trying; please contact the customer.` : current.download_email_last_error === 'recipient_suppressed' ? 'Not sent: the customer’s address no longer accepts our emails' : current.download_link_received_at ? (current.download_email_attempts > 0 ? `Not sent yet: ${current.download_email_attempts} failed ${current.download_email_attempts === 1 ? 'attempt' : 'attempts'}, the website is still trying` : 'Download link received, email being sent') : 'Waiting for the download link'}</dd></div>}
             {current.downloaded_at && <div><dt>Downloaded</dt><dd>{formatDate(current.downloaded_at, true)}</dd></div>}
           </dl>
           {current.rejection_reason && <p className="admin-muted admin-gap">Reason given: {current.rejection_reason}</p>}

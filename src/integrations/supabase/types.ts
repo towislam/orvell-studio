@@ -179,6 +179,10 @@ export type Database = {
           created_at: string
           delivery_version: string
           dispatched_at: string | null
+          download_email_attempts: number
+          download_email_failed_at: string | null
+          download_email_last_attempt_at: string | null
+          download_email_last_error: string | null
           download_email_sent_at: string | null
           download_link_received_at: string | null
           downloaded_at: string | null
@@ -216,6 +220,10 @@ export type Database = {
           created_at?: string
           delivery_version: string
           dispatched_at?: string | null
+          download_email_attempts?: number
+          download_email_failed_at?: string | null
+          download_email_last_attempt_at?: string | null
+          download_email_last_error?: string | null
           download_email_sent_at?: string | null
           download_link_received_at?: string | null
           downloaded_at?: string | null
@@ -252,6 +260,10 @@ export type Database = {
           created_at?: string
           delivery_version?: string
           dispatched_at?: string | null
+          download_email_attempts?: number
+          download_email_failed_at?: string | null
+          download_email_last_attempt_at?: string | null
+          download_email_last_error?: string | null
           download_email_sent_at?: string | null
           download_link_received_at?: string | null
           downloaded_at?: string | null

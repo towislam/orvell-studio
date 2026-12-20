@@ -89,8 +89,8 @@ export const adminSettingsQuery = () =>
     },
   });
 
-export type DeliveryRow = Pick<Tables<'order_deliveries'>, 'id' | 'order_id' | 'delivery_version' | 'photo_count' | 'manifest_checksum' | 'recipient_email' | 'status' | 'rejection_reason' | 'staged_at' | 'approved_at' | 'rejected_at' | 'dispatched_at' | 'downloaded_at' | 'download_link_received_at' | 'download_email_sent_at'>;
-const DELIVERY_COLUMNS = 'id, order_id, delivery_version, photo_count, manifest_checksum, recipient_email, status, rejection_reason, staged_at, approved_at, rejected_at, dispatched_at, downloaded_at, download_link_received_at, download_email_sent_at';
+export type DeliveryRow = Pick<Tables<'order_deliveries'>, 'id' | 'order_id' | 'delivery_version' | 'photo_count' | 'manifest_checksum' | 'recipient_email' | 'status' | 'rejection_reason' | 'staged_at' | 'approved_at' | 'rejected_at' | 'dispatched_at' | 'downloaded_at' | 'download_link_received_at' | 'download_email_sent_at' | 'download_email_attempts' | 'download_email_last_error' | 'download_email_failed_at'>;
+const DELIVERY_COLUMNS = 'id, order_id, delivery_version, photo_count, manifest_checksum, recipient_email, status, rejection_reason, staged_at, approved_at, rejected_at, dispatched_at, downloaded_at, download_link_received_at, download_email_sent_at, download_email_attempts, download_email_last_error, download_email_failed_at';
 
 /** Every version handed in for one order, newest first. */
 export const deliveriesQuery = (orderId: string) =>

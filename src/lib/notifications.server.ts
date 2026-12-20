@@ -1,7 +1,6 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { sendTemplateEmail } from '@/lib/email-templates/send-email';
 import { CONTACT } from '@/lib/email-templates/shared';
-import { isMasvDownloadUrl, openDownloadUrl } from '@/lib/download-link';
 import { PUBLIC_SITE_ORIGIN } from '@/lib/site-url';
 
 // Emails that follow an automated step. None of these ever throws: the step they report has already
@@ -49,36 +48,6 @@ export async function notifyDeliveryStaged(deliveryId: string): Promise<void> {
 export async function eraseDownloadLink(deliveryId: string): Promise<void> {
   const { error } = await supabaseAdmin.from('delivery_download_links').update({ url_ciphertext: null, erased_at: new Date().toISOString() }).eq('delivery_id', deliveryId).not('url_ciphertext', 'is', null);
   if (error) console.error('[notifications]', JSON.stringify({ delivery: deliveryId, outcome: 'link_not_erased' }));
-}
-
-/**
- * The engine has handed over the download link for a delivery MASV has sent: the customer receives the one
- * delivery email, with the link as its button. This is the only place the stored link is ever opened. It is
- * sent once per delivery version, and never after the photographs have already been downloaded.
- */
-export async function notifyDeliveryReady(deliveryId: string): Promise<void> {
-  let orderId: string | null = null;
-  try {
-    const { data } = await supabaseAdmin.from('order_deliveries').select('id, order_id, status, photo_count, download_email_sent_at, order:orders!inner(order_reference, photographer:photographers!inner(name, email))').eq('id', deliveryId).maybeSingle();
-    if (!data || data.download_email_sent_at || data.status !== 'dispatched') return;
-    orderId = data.order_id;
-    const secret = process.env['DELIVERY_SIGNING_PRIVATE_KEY'];
-    const { data: link } = await supabaseAdmin.from('delivery_download_links').select('url_ciphertext').eq('delivery_id', deliveryId).maybeSingle();
-    if (!secret || !link?.url_ciphertext) throw new Error('link unavailable');
-    const downloadUrl = await openDownloadUrl(secret, deliveryId, link.url_ciphertext);
-    if (!isMasvDownloadUrl(downloadUrl)) throw new Error('link unavailable');
-    const customer = data.order.photographer;
-    const outcome = await notify('delivery-sent', customer.email, `delivery-sent-${data.id}`, { ...greeting(customer.name, customer.email), orderReference: data.order.order_reference, photographs: data.photo_count.toLocaleString('en-GB'), downloadUrl }, true);
-    if (outcome === 'sent') {
-      await supabaseAdmin.from('order_deliveries').update({ download_email_sent_at: new Date().toISOString() }).eq('id', deliveryId).is('download_email_sent_at', null);
-      await eraseDownloadLink(deliveryId);
-      return;
-    }
-    await alertOwner(`delivery-email-${deliveryId}`, 'A delivery email could not be sent', outcome === 'suppressed' ? 'The download link was received, but the customer’s address no longer accepts our emails, so the delivery email was not sent. Please contact the customer another way.' : 'The download link was received, but the delivery email to the customer did not go out. It is tried again when the production engine repeats the handoff.', `/admin/orders/${data.order_id}`, 'Open the order');
-  } catch {
-    console.error('[notifications]', JSON.stringify({ template: 'delivery-sent', delivery: deliveryId, outcome: 'not_sent' }));
-    await alertOwner(`delivery-email-${deliveryId}`, 'A delivery email could not be sent', 'The download link for a delivery was received, but the delivery email to the customer could not be prepared.', orderId ? `/admin/orders/${orderId}` : '/admin/orders', 'Open the order');
-  }
 }
 
 /** MASV confirmed the customer's upload: they are told their photographs have arrived. One email per invitation. */
