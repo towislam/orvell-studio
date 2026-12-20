@@ -1,0 +1,76 @@
+{
+  "manifestVersion": 1,
+  "sdkVersion": "1.1.0",
+  "workflowId": "upload-recheck",
+  "description": "Checks with MASV whether customer uploads that are still open have finished, and marks the files as received when they have.",
+  "workflowVersion": "v1",
+  "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {},
+    "type": "object"
+  },
+  "triggers": [
+    {
+      "id": "upload-recheck-every-15-minutes",
+      "schedule": {
+        "cadence": {
+          "minutes": {
+            "interval": 15
+          }
+        },
+        "timeZone": "UTC",
+        "enabled": true,
+        "overlapPolicy": "skip",
+        "input": {}
+      }
+    }
+  ],
+  "graph": {
+    "source": "inferred",
+    "scope": "handler",
+    "complete": true,
+    "nodes": [
+      {
+        "id": "node-0",
+        "label": "Find uploads still waiting",
+        "step": {
+          "stepId": "find-outstanding-uploads",
+          "description": "Lists the upload invitations that have an upload MASV has not confirmed yet.\n- Leaves out invitations whose 14 days, 24-hour allowance and one further hour have all passed.\n- Takes at most 30 invitations in one run, starting with the ones checked longest ago.\n- Uploads that failed, were cancelled or were already confirmed are not listed.",
+          "executionPolicy": {
+            "maxAttempts": 1,
+            "retryBackoffStrategy": "WORKFLOW_MANIFEST_RETRY_BACKOFF_STRATEGY_V1_EXPONENTIAL",
+            "retryBaseMs": 500,
+            "hasCustomShouldRetry": false
+          }
+        }
+      },
+      {
+        "id": "node-1",
+        "label": "Outstanding invitations",
+        "loop": {
+          "groupId": "outstanding-invitations",
+          "step": {
+            "stepIdTemplate": "check-upload-{invitation.id}",
+            "description": "Asks MASV about the open uploads of one invitation and records the ones it reports as finalized.\n- The first finalized upload marks the order as Files received and sends the customer their confirmation email once.\n- A second finalized upload, or one that finished after the allowance, is kept aside and the owner is emailed.\n- An upload MASV does not report as finalized is left exactly as it is.\n- If MASV cannot be reached or the check fails, nothing changes and the next run asks again.",
+            "executionPolicy": {
+              "maxAttempts": 1,
+              "retryBackoffStrategy": "WORKFLOW_MANIFEST_RETRY_BACKOFF_STRATEGY_V1_EXPONENTIAL",
+              "retryBaseMs": 500,
+              "hasCustomShouldRetry": false
+            }
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "source": "node-0",
+        "target": "node-1",
+        "order": {}
+      }
+    ],
+    "diagnostics": []
+  },
+  "current": true,
+  "routePath": "/api/workflows"
+}
