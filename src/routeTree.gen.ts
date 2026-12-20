@@ -39,6 +39,7 @@ import { Route as AuthenticatedAdminOrdersOrderIdRouteImport } from './routes/_a
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
+import { Route as ApiPublicEngineV1SplatRouteImport } from './routes/api/public/engine/v1/$'
 import { Route as ApiPublicEngineV1DeliveriesPendingApprovalRouteImport } from './routes/api/public/engine/v1/deliveries/pending-approval'
 import { Route as ApiPublicEngineV1OrdersChangesRouteImport } from './routes/api/public/engine/v1/orders/changes'
 import { Route as ApiPublicEngineV1OrdersIdContactRouteImport } from './routes/api/public/engine/v1/orders/$id/contact'
@@ -208,6 +209,11 @@ const LovableEmailTransactionalPreviewRoute =
     path: '/lovable/email/transactional/preview',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicEngineV1SplatRoute = ApiPublicEngineV1SplatRouteImport.update({
+  id: '/api/public/engine/v1/$',
+  path: '/api/public/engine/v1/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicEngineV1DeliveriesPendingApprovalRoute =
   ApiPublicEngineV1DeliveriesPendingApprovalRouteImport.update({
     id: '/api/public/engine/v1/deliveries/pending-approval',
@@ -281,6 +287,7 @@ export interface FileRoutesByFullPath {
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/admin/orders/': typeof AuthenticatedAdminOrdersIndexRoute
+  '/api/public/engine/v1/$': typeof ApiPublicEngineV1SplatRoute
   '/api/public/engine/v1/deliveries/pending-approval': typeof ApiPublicEngineV1DeliveriesPendingApprovalRoute
   '/api/public/engine/v1/orders/changes': typeof ApiPublicEngineV1OrdersChangesRoute
   '/api/public/engine/v1/orders/$id/contact': typeof ApiPublicEngineV1OrdersIdContactRoute
@@ -318,6 +325,7 @@ export interface FileRoutesByTo {
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/admin/orders': typeof AuthenticatedAdminOrdersIndexRoute
+  '/api/public/engine/v1/$': typeof ApiPublicEngineV1SplatRoute
   '/api/public/engine/v1/deliveries/pending-approval': typeof ApiPublicEngineV1DeliveriesPendingApprovalRoute
   '/api/public/engine/v1/orders/changes': typeof ApiPublicEngineV1OrdersChangesRoute
   '/api/public/engine/v1/orders/$id/contact': typeof ApiPublicEngineV1OrdersIdContactRoute
@@ -358,6 +366,7 @@ export interface FileRoutesById {
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/_authenticated/admin/orders/': typeof AuthenticatedAdminOrdersIndexRoute
+  '/api/public/engine/v1/$': typeof ApiPublicEngineV1SplatRoute
   '/api/public/engine/v1/deliveries/pending-approval': typeof ApiPublicEngineV1DeliveriesPendingApprovalRoute
   '/api/public/engine/v1/orders/changes': typeof ApiPublicEngineV1OrdersChangesRoute
   '/api/public/engine/v1/orders/$id/contact': typeof ApiPublicEngineV1OrdersIdContactRoute
@@ -398,6 +407,7 @@ export interface FileRouteTypes {
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
     | '/admin/orders/'
+    | '/api/public/engine/v1/$'
     | '/api/public/engine/v1/deliveries/pending-approval'
     | '/api/public/engine/v1/orders/changes'
     | '/api/public/engine/v1/orders/$id/contact'
@@ -435,6 +445,7 @@ export interface FileRouteTypes {
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
     | '/admin/orders'
+    | '/api/public/engine/v1/$'
     | '/api/public/engine/v1/deliveries/pending-approval'
     | '/api/public/engine/v1/orders/changes'
     | '/api/public/engine/v1/orders/$id/contact'
@@ -474,6 +485,7 @@ export interface FileRouteTypes {
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
     | '/_authenticated/admin/orders/'
+    | '/api/public/engine/v1/$'
     | '/api/public/engine/v1/deliveries/pending-approval'
     | '/api/public/engine/v1/orders/changes'
     | '/api/public/engine/v1/orders/$id/contact'
@@ -500,6 +512,7 @@ export interface RootRouteChildren {
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
+  ApiPublicEngineV1SplatRoute: typeof ApiPublicEngineV1SplatRoute
   ApiPublicEngineV1DeliveriesPendingApprovalRoute: typeof ApiPublicEngineV1DeliveriesPendingApprovalRoute
   ApiPublicEngineV1OrdersChangesRoute: typeof ApiPublicEngineV1OrdersChangesRoute
   ApiPublicEngineV1OrdersIdContactRoute: typeof ApiPublicEngineV1OrdersIdContactRoute
@@ -721,6 +734,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LovableEmailTransactionalPreviewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/engine/v1/$': {
+      id: '/api/public/engine/v1/$'
+      path: '/api/public/engine/v1/$'
+      fullPath: '/api/public/engine/v1/$'
+      preLoaderRoute: typeof ApiPublicEngineV1SplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/engine/v1/deliveries/pending-approval': {
       id: '/api/public/engine/v1/deliveries/pending-approval'
       path: '/api/public/engine/v1/deliveries/pending-approval'
@@ -840,6 +860,7 @@ const rootRouteChildren: RootRouteChildren = {
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
+  ApiPublicEngineV1SplatRoute: ApiPublicEngineV1SplatRoute,
   ApiPublicEngineV1DeliveriesPendingApprovalRoute:
     ApiPublicEngineV1DeliveriesPendingApprovalRoute,
   ApiPublicEngineV1OrdersChangesRoute: ApiPublicEngineV1OrdersChangesRoute,

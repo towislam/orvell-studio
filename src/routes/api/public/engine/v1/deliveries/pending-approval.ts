@@ -9,6 +9,11 @@ export const Route = createFileRoute('/api/public/engine/v1/deliveries/pending-a
         const { respondToEngine } = await import('@/lib/engine-api.server');
         return respondToEngine(request);
       },
+      // The wrong method is still answered by the engine rules, so the refusal is signed like every other answer.
+      POST: async ({ request }) => {
+        const { respondToEngine } = await import('@/lib/engine-api.server');
+        return respondToEngine(request);
+      },
     },
   },
 });
