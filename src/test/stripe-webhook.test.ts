@@ -216,24 +216,42 @@ describe('Stripe checkout webhook: paid payments that cannot become an order', (
     expect(exceptions).toEqual([{ eventId: 'evt_1', eventType: 'checkout.session.completed', sessionId: 'cs_1', livemode: true, amountPence: amount, currency: changes && 'currency' in changes ? 'usd' : 'gbp', packageName, reason, status: 'open', attempts: 1 }]);
   });
 
-  it('accepts an owner-coupon discount only when Stripe figures add up, recording the amount paid', async () => {
-    const owner = { amount_total: 500, amount_subtotal: 32000, total_details: { amount_discount: 31500 }, discounts: [{ coupon: 'orvell-owner-2026-12', promotion_code: 'promo_1' }] };
-    const ok = setup(SIGNATURE_LINK, stripeCopy(owner));
+  it('accepts only the approved owner discount: one coupon, CLASSIC, exactly £195 off, paid £5, once', async () => {
+    const CLASSIC_LINK = 'https://buy.stripe.com/8x28wO75K9rL7j60XL1Fe01';
+    const owner = { amount_total: 500, amount_subtotal: 20000, total_details: { amount_discount: 19500 }, discounts: [{ coupon: 'orvell-owner-2026-12', promotion_code: 'promo_1' }] };
+    const ok = setup(CLASSIC_LINK, stripeCopy(owner));
     expect((await deliver(ok.deps, event())).body.outcome).not.toBe('exception_recorded');
+    await deliver(ok.deps, event({ id: 'evt_2', type: 'checkout.session.async_payment_succeeded' }));   // duplicate delivery
     expect(ok.orders).toHaveLength(1);
-    expect(ok.orders[0]).toMatchObject({ amountPence: 500, packageName: 'SIGNATURE', photographCount: 800 });
-    expect(String((ok.orders[0] as { note?: string }).note)).toContain('Owner discount £315.00');
-    for (const bad of [
-      { ...owner, discounts: [{ coupon: 'SPRING10' }] },                       // a discount nobody approved
-      { ...owner, discounts: [] },                                              // no coupon at all
-      { ...owner, total_details: { amount_discount: 31000 } },                  // figures do not add up
-      { ...owner, amount_subtotal: 20000 },                                     // another package's price
-      { ...owner, amount_total: 0, total_details: { amount_discount: 32000 } }, // nothing paid
-    ]) {
-      const r = setup(SIGNATURE_LINK, stripeCopy(bad));
-      expect((await deliver(r.deps, event())).body).toMatchObject({ outcome: 'exception_recorded', reason: 'amount_does_not_match_package' });
-      expect(r.orders).toHaveLength(0);
+    expect(ok.orders[0]).toMatchObject({ amountPence: 500, packageName: 'CLASSIC', photographCount: 500 });
+    expect(String((ok.orders[0] as { note?: string }).note)).toContain('Owner discount £195.00 on the £200.00 package price');
+    const refused: [string, string, Record<string, unknown>][] = [
+      ['another coupon', CLASSIC_LINK, { ...owner, discounts: [{ coupon: 'SPRING10' }] }],
+      ['a look-alike owner coupon', CLASSIC_LINK, { ...owner, discounts: [{ coupon: 'orvell-owner-2027-01' }] }],
+      ['two discounts', CLASSIC_LINK, { ...owner, discounts: [{ coupon: 'orvell-owner-2026-12' }, { coupon: 'orvell-owner-2026-12' }] }],
+      ['no discount record', CLASSIC_LINK, { ...owner, discounts: [] }],
+      ['a partial discount', CLASSIC_LINK, { ...owner, amount_total: 10000, total_details: { amount_discount: 10000 } }],
+      ['figures that do not add up', CLASSIC_LINK, { ...owner, amount_total: 400 }],
+      ['the owner coupon on another package', SIGNATURE_LINK, { amount_total: 12500, amount_subtotal: 32000, total_details: { amount_discount: 19500 }, discounts: owner.discounts }],
+      ['nothing paid', CLASSIC_LINK, { ...owner, amount_total: 0, total_details: { amount_discount: 20000 } }],
+    ];
+    for (const [label, link, changes] of refused) {
+      const r = setup(link, stripeCopy(changes));
+      expect((await deliver(r.deps, event())).body, label).toMatchObject({ outcome: 'exception_recorded', reason: 'amount_does_not_match_package' });
+      expect(r.orders, label).toHaveLength(0);
     }
+    for (const discount of [{ coupon: { id: 'orvell-owner-2026-12' } }, { source: { coupon: 'orvell-owner-2026-12' } }]) {   // breakdown, old and new API shapes
+      const viaBreakdown = setup(CLASSIC_LINK, stripeCopy({ ...owner, discounts: undefined, total_details: { amount_discount: 19500, breakdown: { discounts: [{ amount: 19500, discount }] } } }));
+      await deliver(viaBreakdown.deps, event());
+      expect(viaBreakdown.orders).toHaveLength(1);
+    }
+    const sneaky = setup(CLASSIC_LINK, stripeCopy({ ...owner, total_details: { amount_discount: 19500, breakdown: { discounts: [{ amount: 19500, discount: { coupon: { id: 'SPRING10' } } }] } } }));
+    await deliver(sneaky.deps, event());                                                 // breakdown wins over discounts
+    expect(sneaky.orders).toHaveLength(0);
+    const late = setup(CLASSIC_LINK, stripeCopy(owner));                                 // after the approved date
+    expect((await deliver(late.deps, event({ created: Date.parse('2027-02-01T00:00:00Z') / 1000 }))).body).toMatchObject({ outcome: 'exception_recorded' });
+    const usd = setup(CLASSIC_LINK, stripeCopy({ ...owner, currency: 'usd' }));
+    expect((await deliver(usd.deps, event())).body).toMatchObject({ reason: 'unexpected_currency' });
   });
 
   it('keeps one exception per session when both events arrive, and stores no customer details in it', async () => {

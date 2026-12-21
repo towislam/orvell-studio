@@ -69,7 +69,7 @@ const retrievedSessionSchema = z.object({
   mode: lenientText,
   amount_total: z.number().int().nullish().catch(null),
   amount_subtotal: z.number().int().nullish().catch(null),
-  total_details: z.object({ amount_discount: z.number().int().nullish().catch(null) }).nullish().catch(null),
+  total_details: z.object({ amount_discount: z.number().int().nullish().catch(null), breakdown: z.object({ discounts: z.array(z.unknown()).max(5).nullish().catch(null) }).nullish().catch(null) }).nullish().catch(null),
   /** Discounts Stripe applied: coupon / promotion code ids (or expanded objects). */
   discounts: z.array(z.object({ coupon: z.union([z.string(), z.object({ id: z.string() })]).nullish().catch(null) }).passthrough()).max(5).nullish().catch(null),
   currency: lenientText,
@@ -81,23 +81,42 @@ const retrievedSessionSchema = z.object({
   custom_fields: z.array(z.unknown()).max(10).nullish().catch(null),
 });
 
-/** Coupons whose id starts with this are the owner's own single-order discounts, created by hand in Stripe. */
-export const OWNER_COUPON_PREFIX = 'orvell-owner-';
+/**
+ * The owner's approved single-order discounts. A package payment below its price becomes an order ONLY if Stripe
+ * applied exactly one discount, from a coupon listed here, on that coupon's package, for exactly its amount, before
+ * its date. Everything else stays a payment exception for an administrator. Add an entry only with the owner's approval.
+ */
+export const OWNER_DISCOUNTS: readonly { couponId: string; packageName: string; discountPence: number; acceptUntil: string }[] = [
+  { couponId: 'orvell-owner-2026-12', packageName: 'CLASSIC', discountPence: 19500, acceptUntil: '2027-01-31T23:59:59Z' },
+];
 
-function ownerCouponIds(session: z.infer<typeof retrievedSessionSchema>): string[] {
-  return (session.discounts ?? []).map((d) => (typeof d.coupon === 'string' ? d.coupon : d.coupon?.id ?? ''));
+function idOf(value: unknown): string {
+  if (typeof value === 'string') return value;
+  return value && typeof value === 'object' && typeof (value as { id?: unknown }).id === 'string' ? (value as { id: string }).id : '';
 }
 
-/**
- * A discounted package payment is accepted only when Stripe's own figures add up exactly (price before discount =
- * the package price, discount + amount paid = that price, something was paid) and every applied coupon is an owner
- * coupon. Any other discount, such as a promotion code nobody approved, is recorded as a payment exception.
- */
-export function ownerDiscountFits(session: z.infer<typeof retrievedSessionSchema>, packagePence: number): boolean {
+/** The coupon id of each applied discount: from total_details.breakdown (any API version; the coupon sits at
+ * discount.coupon in older versions and discount.source.coupon in newer ones), else from the session's discounts. */
+function ownerCouponIds(session: z.infer<typeof retrievedSessionSchema>): string[] {
+  const breakdown = session.total_details?.breakdown?.discounts;
+  if (Array.isArray(breakdown) && breakdown.length > 0) {
+    return breakdown.map((entry) => {
+      const discount = (entry as { discount?: { coupon?: unknown; source?: { coupon?: unknown } } } | null)?.discount;
+      return idOf(discount?.coupon) || idOf(discount?.source?.coupon);
+    });
+  }
+  return (session.discounts ?? []).map((d) => idOf(d.coupon));
+}
+
+/** Stripe's own figures for this session must match one approved owner discount exactly (see OWNER_DISCOUNTS). */
+export function ownerDiscountFits(session: z.infer<typeof retrievedSessionSchema>, item: { name: string; pricePence: number }, at: Date): boolean {
   const total = session.amount_total, subtotal = session.amount_subtotal, discount = session.total_details?.amount_discount;
   const coupons = ownerCouponIds(session);
-  return typeof total === 'number' && total > 0 && subtotal === packagePence && typeof discount === 'number' && discount > 0
-    && subtotal - discount === total && coupons.length > 0 && coupons.every((id) => id.startsWith(OWNER_COUPON_PREFIX));
+  if (coupons.length !== 1) return false;
+  const entry = OWNER_DISCOUNTS.find((d) => d.couponId === coupons[0]);
+  return Boolean(entry) && entry!.packageName === item.name && at.getTime() <= Date.parse(entry!.acceptUntil)
+    && subtotal === item.pricePence && discount === entry!.discountPence
+    && typeof total === 'number' && total > 0 && total === subtotal - discount;
 }
 
 function formatPenceGbp(pence: number): string {
@@ -214,11 +233,11 @@ export async function processCheckoutSession(ref: SessionRef, deps: ProcessDeps)
     const url = await deps.livePaymentLinkUrl(session.payment_link);
     item = url ? packages.find((entry) => entry.paymentUrl === url) : undefined;
     if (!item) return refuse('payment_link_not_a_package');
-    if (amountPence !== item.pricePence && !ownerDiscountFits(session, item.pricePence)) return refuse('amount_does_not_match_package', item.name);
+    if (amountPence !== item.pricePence && !ownerDiscountFits(session, item, new Date((ref.eventCreated ?? Math.floor(Date.now() / 1000)) * 1000))) return refuse('amount_does_not_match_package', item.name);
   } else {
     // Test-mode links have different addresses, so a test payment is matched by its exact package price
     // (or, with an owner discount, by its price before the discount).
-    item = packages.find((entry) => entry.pricePence === amountPence) ?? packages.find((entry) => ownerDiscountFits(session, entry.pricePence));
+    item = packages.find((entry) => entry.pricePence === amountPence) ?? packages.find((entry) => ownerDiscountFits(session, entry, new Date((ref.eventCreated ?? Math.floor(Date.now() / 1000)) * 1000)));
     if (!item) return refuse('amount_does_not_match_package');
   }
   const discounted = amountPence !== item.pricePence;
