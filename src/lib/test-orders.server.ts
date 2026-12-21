@@ -1,3 +1,4 @@
+import { sendOrderEmailsFor } from '@/lib/order-emails.server';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { ensurePhotographerAccount } from '@/lib/notifications.server';
 import { issueInvitationForOrder } from '@/lib/upload-invitations.server';
@@ -24,11 +25,12 @@ export async function createTestOrder(input: TestOrderInput, adminId: string): P
   if (error || typeof data !== 'string') throw new Error(`test order could not be created: ${(error as { code?: string } | null)?.code ?? 'no_id'}`);
   const orderId = data;
 
-  // The follow-up of processCheckoutSession's onOrderCreated, except the order confirmation and new-order emails:
-  // both say a payment was received, which would be untrue. A failure here never undoes the order; each step can
-  // be repeated from the order page.
+  // The follow-up of processCheckoutSession's onOrderCreated: the customer confirmation in its owner-test wording
+  // ("no payment was taken"), the account and the upload invitation. Never the new-order admin email, which says a
+  // payment was received. A failure here never undoes the order; each step can be repeated from the order page.
   let followUp: 'done' | 'partial' = 'done';
   for (const step of [
+    () => sendOrderEmailsFor(orderId, ['confirmation'], 'order_created'),
     () => ensurePhotographerAccount(orderId),
     () => issueInvitationForOrder(orderId, 'order_created', null),
   ]) {
