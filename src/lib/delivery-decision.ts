@@ -16,9 +16,11 @@ export type DecisionDelivery = {
   /** The photographer's address on record now. */
   registeredEmail: string;
   status: string;
+  /** The order is cancelled on the website (retention history). It can be rejected but never approved. */
+  cancelled?: boolean;
 };
 
-export type DecisionOutcome = 'approved' | 'rejected' | 'not_found' | 'not_staged' | 'not_active' | 'recipient_changed' | 'signing_unavailable' | 'failed';
+export type DecisionOutcome = 'approved' | 'rejected' | 'not_found' | 'not_staged' | 'not_active' | 'recipient_changed' | 'order_cancelled' | 'signing_unavailable' | 'failed';
 export type DecisionResult = { outcome: DecisionOutcome };
 export type SignedDecision = { deliveryId: string; adminId: string; nonce: string; issuedAt: string; expiresAt: string; envelope: DecisionEnvelope };
 
@@ -32,7 +34,7 @@ export type DecisionDeps = {
   reject: (input: SignedDecision & { reason: string }) => Promise<string>;
 };
 
-const known: readonly DecisionOutcome[] = ['approved', 'rejected', 'not_found', 'not_staged', 'not_active', 'recipient_changed'];
+const known: readonly DecisionOutcome[] = ['approved', 'rejected', 'not_found', 'not_staged', 'not_active', 'recipient_changed', 'order_cancelled'];
 const asOutcome = (value: string): DecisionOutcome => ((known as readonly string[]).includes(value) ? (value as DecisionOutcome) : 'failed');
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -42,6 +44,8 @@ export async function decideDelivery(input: { deliveryId: string; adminId: strin
   const approving = input.decision === 'approve';
   // Approve: only a version still waiting. Reject: a waiting version, or an approval not yet used (a withdrawal).
   if (approving && delivery.status !== 'staged') return { outcome: 'not_staged' };
+  // Same rule as the engine (retention.cancelled_orders): a cancelled order is never approved or dispatched.
+  if (approving && delivery.cancelled) return { outcome: 'order_cancelled' };
   if (!approving && delivery.status !== 'staged' && delivery.status !== 'approved') return { outcome: 'not_active' };
   if (approving && !same(delivery.registeredEmail, delivery.recipientEmail)) return { outcome: 'recipient_changed' };
   if (!deps.signingSecret) return { outcome: 'signing_unavailable' };
