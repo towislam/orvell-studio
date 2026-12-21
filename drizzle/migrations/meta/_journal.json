@@ -141,6 +141,13 @@
       "when": 1797862022242,
       "tag": "0019_phase1_history_table_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797862522899,
+      "tag": "0020_erase_expired_download_links",
+      "breakpoints": true
     }
   ]
 }

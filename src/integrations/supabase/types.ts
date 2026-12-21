@@ -994,6 +994,10 @@ export type Database = {
         }
         Returns: Json
       }
+      erase_expired_download_links: {
+        Args: { p_cutoff: string; p_limit: number }
+        Returns: Json
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
