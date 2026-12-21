@@ -120,6 +120,27 @@
       "when": 1797801773480,
       "tag": "0016_orders_portfolio_permission_withdrawal",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797861785953,
+      "tag": "0017_payment_status_waived_test",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797861891737,
+      "tag": "0018_phase1_test_orders_retention_terms_download_feed",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797862022242,
+      "tag": "0019_phase1_history_table_permissions",
+      "breakpoints": true
     }
   ]
 }

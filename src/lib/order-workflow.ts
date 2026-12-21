@@ -23,6 +23,7 @@ export const paymentLabels: Record<PaymentStatus, string> = {
   paid: 'Paid',
   failed: 'Failed',
   refunded: 'Refunded',
+  waived_test: 'Owner test (no payment)',
 };
 
 export function isWorkflowStatus(value: unknown): value is WorkflowStatus {

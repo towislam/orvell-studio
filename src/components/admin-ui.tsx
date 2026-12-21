@@ -14,7 +14,7 @@ export function AdminHeading({ eyebrow, title, children }: { eyebrow: string; ti
 }
 
 const workflowTone: Record<WorkflowStatus, string> = { awaiting_file_upload: 'wait', files_received: 'progress', awaiting_editing: 'wait', editing_in_progress: 'progress', quality_control: 'progress', ready_for_delivery: 'progress', delivered: 'done', completed: 'done' };
-const paymentTone: Record<PaymentStatus, string> = { pending: 'wait', paid: 'done', failed: 'alert', refunded: 'alert' };
+const paymentTone: Record<PaymentStatus, string> = { pending: 'wait', paid: 'done', failed: 'alert', refunded: 'alert', waived_test: 'wait' };
 
 export function WorkflowBadge({ status }: { status: WorkflowStatus }) {
   return <span className="admin-badge" data-tone={workflowTone[status]}>{workflowLabels[status]}</span>;

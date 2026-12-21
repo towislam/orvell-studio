@@ -75,26 +75,38 @@ export type Database = {
       }
       delivery_download_links: {
         Row: {
+          access_token_hash: string | null
           delivery_id: string
           erased_at: string | null
+          first_opened_at: string | null
+          last_opened_at: string | null
           link_id: string
+          open_count: number
           received_at: string
           url_ciphertext: string | null
           url_fingerprint: string
         }
         ComputedFields: never
         Insert: {
+          access_token_hash?: string | null
           delivery_id: string
           erased_at?: string | null
+          first_opened_at?: string | null
+          last_opened_at?: string | null
           link_id: string
+          open_count?: number
           received_at?: string
           url_ciphertext?: string | null
           url_fingerprint: string
         }
         Update: {
+          access_token_hash?: string | null
           delivery_id?: string
           erased_at?: string | null
+          first_opened_at?: string | null
+          last_opened_at?: string | null
           link_id?: string
+          open_count?: number
           received_at?: string
           url_ciphertext?: string | null
           url_fingerprint?: string
@@ -166,6 +178,70 @@ export type Database = {
           seen_at?: string
         }
         Relationships: []
+      }
+      order_acceptance_events: {
+        Row: {
+          accepted_at: string | null
+          created_at: string
+          customer_id: string
+          dps_version: string | null
+          id: string
+          order_id: string
+          order_type: string | null
+          outcome: string
+          privacy_version: string | null
+          reject_reason: string | null
+          source: string
+          stripe_event_id: string
+          terms_version: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_at?: string | null
+          created_at?: string
+          customer_id: string
+          dps_version?: string | null
+          id?: string
+          order_id: string
+          order_type?: string | null
+          outcome: string
+          privacy_version?: string | null
+          reject_reason?: string | null
+          source: string
+          stripe_event_id: string
+          terms_version?: string | null
+        }
+        Update: {
+          accepted_at?: string | null
+          created_at?: string
+          customer_id?: string
+          dps_version?: string | null
+          id?: string
+          order_id?: string
+          order_type?: string | null
+          outcome?: string
+          privacy_version?: string | null
+          reject_reason?: string | null
+          source?: string
+          stripe_event_id?: string
+          terms_version?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_acceptance_events_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "photographers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_acceptance_events_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       order_deliveries: {
         Row: {
@@ -332,8 +408,72 @@ export type Database = {
           },
         ]
       }
+      order_retention_events: {
+        Row: {
+          amount_pence: number | null
+          created_at: string
+          created_by: string | null
+          event_id: string
+          full_refund: boolean | null
+          id: string
+          kind: string
+          livemode: boolean | null
+          months: number | null
+          note: string | null
+          occurred_at: string
+          order_id: string
+          ref: string
+          source: string
+          status: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount_pence?: number | null
+          created_at?: string
+          created_by?: string | null
+          event_id: string
+          full_refund?: boolean | null
+          id?: string
+          kind: string
+          livemode?: boolean | null
+          months?: number | null
+          note?: string | null
+          occurred_at: string
+          order_id: string
+          ref: string
+          source: string
+          status?: string | null
+        }
+        Update: {
+          amount_pence?: number | null
+          created_at?: string
+          created_by?: string | null
+          event_id?: string
+          full_refund?: boolean | null
+          id?: string
+          kind?: string
+          livemode?: boolean | null
+          months?: number | null
+          note?: string | null
+          occurred_at?: string
+          order_id?: string
+          ref?: string
+          source?: string
+          status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_retention_events_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       orders: {
         Row: {
+          acceptance_source: string | null
           admin_email_sent_at: string | null
           amount_pence: number
           confirmation_email_sent_at: string | null
@@ -341,11 +481,13 @@ export type Database = {
           currency: string
           delivered_at: string | null
           delivery_link: string | null
+          dps_version: string | null
           editing_instructions: string
           editing_style: string | null
           id: string
           masv_upload_link: string | null
           order_reference: string
+          order_type: string | null
           package_name: string
           payment_status: Database["public"]["Enums"]["payment_status"]
           photograph_count: number
@@ -354,10 +496,13 @@ export type Database = {
           portfolio_permission_at: string | null
           portfolio_permission_withdrawn_at: string | null
           portfolio_permission_withdrawn_by: string | null
+          privacy_version: string | null
           project_info_submitted_at: string | null
           project_name: string | null
           stripe_payment_reference: string | null
           style_preferences: string
+          terms_accepted_at: string | null
+          terms_version: string | null
           updated_at: string
           upload_email_sent_at: string | null
           upload_received_at: string | null
@@ -366,6 +511,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          acceptance_source?: string | null
           admin_email_sent_at?: string | null
           amount_pence: number
           confirmation_email_sent_at?: string | null
@@ -373,11 +519,13 @@ export type Database = {
           currency?: string
           delivered_at?: string | null
           delivery_link?: string | null
+          dps_version?: string | null
           editing_instructions?: string
           editing_style?: string | null
           id?: string
           masv_upload_link?: string | null
           order_reference?: string
+          order_type?: string | null
           package_name: string
           payment_status?: Database["public"]["Enums"]["payment_status"]
           photograph_count: number
@@ -386,10 +534,13 @@ export type Database = {
           portfolio_permission_at?: string | null
           portfolio_permission_withdrawn_at?: string | null
           portfolio_permission_withdrawn_by?: string | null
+          privacy_version?: string | null
           project_info_submitted_at?: string | null
           project_name?: string | null
           stripe_payment_reference?: string | null
           style_preferences?: string
+          terms_accepted_at?: string | null
+          terms_version?: string | null
           updated_at?: string
           upload_email_sent_at?: string | null
           upload_received_at?: string | null
@@ -397,6 +548,7 @@ export type Database = {
           workflow_status?: Database["public"]["Enums"]["workflow_status"]
         }
         Update: {
+          acceptance_source?: string | null
           admin_email_sent_at?: string | null
           amount_pence?: number
           confirmation_email_sent_at?: string | null
@@ -404,11 +556,13 @@ export type Database = {
           currency?: string
           delivered_at?: string | null
           delivery_link?: string | null
+          dps_version?: string | null
           editing_instructions?: string
           editing_style?: string | null
           id?: string
           masv_upload_link?: string | null
           order_reference?: string
+          order_type?: string | null
           package_name?: string
           payment_status?: Database["public"]["Enums"]["payment_status"]
           photograph_count?: number
@@ -417,10 +571,13 @@ export type Database = {
           portfolio_permission_at?: string | null
           portfolio_permission_withdrawn_at?: string | null
           portfolio_permission_withdrawn_by?: string | null
+          privacy_version?: string | null
           project_info_submitted_at?: string | null
           project_name?: string | null
           stripe_payment_reference?: string | null
           style_preferences?: string
+          terms_accepted_at?: string | null
+          terms_version?: string | null
           updated_at?: string
           upload_email_sent_at?: string | null
           upload_received_at?: string | null
@@ -744,6 +901,18 @@ export type Database = {
         }
         Returns: Json
       }
+      create_owner_test_order: {
+        Args: {
+          p_business_name: string
+          p_created_by: string
+          p_email: string
+          p_name: string
+          p_note: string
+          p_package_name: string
+          p_photograph_count: number
+        }
+        Returns: string
+      }
       create_stripe_order: {
         Args: {
           p_amount_pence: number
@@ -846,6 +1015,45 @@ export type Database = {
         Args: { p_photographer_id: string }
         Returns: string
       }
+      record_admin_retention_event: {
+        Args: {
+          p_admin_id: string
+          p_kind: string
+          p_note: string
+          p_order_id: string
+        }
+        Returns: string
+      }
+      record_download_page_open: {
+        Args: { p_at: string; p_delivery_id: string }
+        Returns: undefined
+      }
+      record_storage_extension: {
+        Args: {
+          p_amount_pence: number
+          p_email: string
+          p_livemode: boolean
+          p_months: number
+          p_occurred_at: string
+          p_order_reference: string
+          p_session_id: string
+          p_stripe_event_id: string
+        }
+        Returns: string
+      }
+      record_stripe_order_event: {
+        Args: {
+          p_full_refund: boolean
+          p_kind: string
+          p_livemode: boolean
+          p_occurred_at: string
+          p_payment_reference: string
+          p_ref: string
+          p_status: string
+          p_stripe_event_id: string
+        }
+        Returns: string
+      }
       record_stripe_payment_exception: {
         Args: {
           p_amount_pence: number
@@ -858,6 +1066,21 @@ export type Database = {
           p_session_id: string
         }
         Returns: undefined
+      }
+      record_terms_acceptance: {
+        Args: {
+          p_accepted_at: string
+          p_dps_version: string
+          p_order_id: string
+          p_order_type: string
+          p_outcome: string
+          p_privacy_version: string
+          p_reject_reason: string
+          p_source: string
+          p_stripe_event_id: string
+          p_terms_version: string
+        }
+        Returns: string
       }
       record_upload_confirmation: {
         Args: {
@@ -883,7 +1106,7 @@ export type Database = {
     }
     Enums: {
       app_role: "admin"
-      payment_status: "pending" | "paid" | "failed" | "refunded"
+      payment_status: "pending" | "paid" | "failed" | "refunded" | "waived_test"
       workflow_status:
         | "awaiting_file_upload"
         | "files_received"
@@ -1021,7 +1244,7 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin"],
-      payment_status: ["pending", "paid", "failed", "refunded"],
+      payment_status: ["pending", "paid", "failed", "refunded", "waived_test"],
       workflow_status: [
         "awaiting_file_upload",
         "files_received",
