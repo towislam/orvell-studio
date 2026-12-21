@@ -59,6 +59,14 @@ describe('engine feed', () => {
     for (const key of ['retention_events', 'delivery_facts', 'acceptance_customer_id', 'terms_accepted_at', 'terms_version']) expect(out).not.toHaveProperty(key);
   });
 
+  it('sends the database expiry for a paid extension, never one computed here', () => {
+    const ext = [{ kind: 'storage_extension', ref: 'cs_1', status: 'paid', months: 12, occurred_at: '2027-03-01T10:00:00Z', event_id: 'evt_x' }];
+    expect(toEngineOrder({ ...row, retention_events: ext, authoritative_link_expiry: '2028-05-02T10:00:00+00:00' })['storage_extended_until']).toBe('2028-05-02T10:00:00.000Z');
+    expect(toEngineOrder({ ...row, retention_events: ext })['storage_extended_until']).toBeNull();
+    expect(toEngineOrder({ ...row, retention_events: [{ ...ext[0], status: 'refunded' }], authoritative_link_expiry: '2027-06-01T10:00:00Z' })['storage_extended_until']).toBeNull();
+    expect(toEngineOrder({ ...row, authoritative_link_expiry: '2027-06-01T10:00:00Z' })).not.toHaveProperty('authoritative_link_expiry');
+  });
+
   it('sends null rather than a partial acceptance', () => {
     expect(engineTermsAcceptance({ ...row, terms_accepted_at: null })).toBeNull();
     expect(engineTermsAcceptance({ ...row, acceptance_order_type: 'photographer' })).toBeNull();
