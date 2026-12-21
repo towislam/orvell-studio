@@ -95,6 +95,18 @@ function createProcessDeps(): ProcessDeps {
   };
 }
 
+/** A refunded storage-extension payment: find its Checkout Session and mark the extension refunded. */
+async function reverseStorageExtension(record: { stripeEventId: string; livemode: boolean; paymentReference: string; occurredAt: string }): Promise<'recorded' | 'duplicate' | null> {
+  const key = stripeKey(record.livemode);
+  if (!key || !/^pi_[A-Za-z0-9]+$/.test(record.paymentReference)) return null;
+  const list = (await stripeGet(`checkout/sessions?payment_intent=${record.paymentReference}&limit=1`, key, 'checkout session')) as { data?: { id?: unknown }[] } | null;
+  const sessionId = list?.data?.[0]?.id;
+  if (typeof sessionId !== 'string') return null;
+  const { data, error } = await untypedRpc(supabaseAdmin, 'record_storage_extension_outcome', { p_session_id: sessionId, p_stripe_event_id: record.stripeEventId, p_livemode: record.livemode, p_status: 'refunded', p_occurred_at: record.occurredAt });
+  if (error) throw new Error(`storage extension refund could not be recorded: ${error.code ?? 'unknown'}`);
+  return data === 'duplicate' ? 'duplicate' : data === 'extension_not_found' ? null : 'recorded';
+}
+
 /** Refunds and disputes of existing orders. */
 function createOrderEventDeps(): OrderEventDeps {
   return {
@@ -122,6 +134,11 @@ function createOrderEventDeps(): OrderEventDeps {
         p_full_refund: record.fullRefund,
       });
       if (error) throw new Error(`order event could not be recorded: ${error.code ?? 'unknown'}`);
+      if (data === 'order_not_found' && record.kind === 'refund' && record.status === 'succeeded') {
+        // Not an order payment: it may be a storage extension. Any successful refund of one takes its months away.
+        const reversed = await reverseStorageExtension(record);
+        if (reversed) return reversed;
+      }
       if (data === 'recorded' || data === 'duplicate' || data === 'order_not_found') {
         if (data === 'recorded' && record.kind === 'dispute') await alertOwner(`dispute-${record.ref}`, 'A payment has been disputed', 'Stripe reports a dispute on an order. The order is protected from storage clean-up until the dispute is resolved.', '/admin/orders', 'Open orders');
         return data;

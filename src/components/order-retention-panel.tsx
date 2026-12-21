@@ -16,6 +16,8 @@ const kindLabels: Record<string, string> = {
   hold_released: 'Retention hold released',
 };
 
+const protectionLabels: Record<string, string> = { dispute: 'payment disputed', hold: 'retention hold', refund: 'refund under review', correction: 'correction requested', storage_extension: 'paid storage extension' };
+
 /**
  * What the production engine is told about keeping this order's files, and the full history behind it.
  * Cancellation and holds are recorded here as new events; refunds, disputes and extensions arrive from Stripe.
@@ -63,6 +65,13 @@ export function OrderRetentionPanel({ orderId }: { orderId: string }) {
           ? <Button variant="outline" size="sm" disabled={working} onClick={() => record.mutate('cancellation_withdrawn')}>Withdraw cancellation</Button>
           : <Button variant="outline" size="sm" disabled={working} onClick={() => record.mutate('cancelled')}>Mark order cancelled</Button>}
       </div>
+      {query.data.links.length > 0 && (
+        <ul className="admin-connections" aria-label="Download links">
+          {query.data.links.map((link) => (
+            <li key={link.version}>Delivery v{link.version}: {link.linkStored ? `link kept${link.expiresAt ? ` until ${formatDate(link.expiresAt)}` : ''}` : 'link erased'}{link.protection ? `; protected from clean-up (${protectionLabels[link.protection] ?? link.protection})` : ''}</li>
+          ))}
+        </ul>
+      )}
       {events.length > 0 && (
         <ul className="admin-connections">
           {events.map((event) => (

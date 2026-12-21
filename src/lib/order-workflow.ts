@@ -26,7 +26,7 @@ export const paymentLabels = {
   failed: 'Failed',
   refunded: 'Refunded',
   waived_test: 'Owner test (no payment)',
-} as Record<PaymentStatus, string>;
+};
 
 /** Statuses an administrator may pick by hand. An owner test order is made only by createOwnerTestOrder. */
 export const editablePaymentStatuses: readonly PaymentStatus[] = paymentStatuses.filter((status) => (status as string) !== 'waived_test');

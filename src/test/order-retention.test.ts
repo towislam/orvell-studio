@@ -46,6 +46,10 @@ describe('retention facts from the event history', () => {
     expect(deriveRetentionFacts([first], []).storage_extended_until).toBe('2028-03-31T12:00:00.000Z');
     expect(deriveRetentionFacts([second, first], []).storage_extended_until).toBe('2029-03-31T12:00:00.000Z');
     expect(deriveRetentionFacts([{ ...first, months: 0 }], []).storage_extended_until).toBeNull();
+    // A later refunded, failed or unknown record takes the months away; the other extension still counts.
+    const refunded = { ...second, status: 'refunded', occurred_at: '2027-05-01T12:00:00Z', event_id: 'evt_refund' };
+    expect(deriveRetentionFacts([first, second, refunded], []).storage_extended_until).toBe('2028-03-31T12:00:00.000Z');
+    expect(deriveRetentionFacts([{ ...first, status: 'mystery' }], []).storage_extended_until).toBeNull();
   });
 
   it('marks a correction while a rejected version is newer than every sent one', () => {

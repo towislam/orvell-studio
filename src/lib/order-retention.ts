@@ -71,7 +71,7 @@ export function deriveRetentionFacts(events: readonly RetentionEvent[], deliveri
   const refunds = new Map<string, { status: string; full: boolean }>();
   let cancelledAt: string | null = null;
   let hold = false;
-  let extendedUntil: Date | null = null;
+  const extensions = new Map<string, RetentionEvent>();
 
   for (const e of sorted) {
     switch (e.kind) {
@@ -93,16 +93,22 @@ export function deriveRetentionFacts(events: readonly RetentionEvent[], deliveri
       case 'hold_released':
         hold = false;
         break;
-      case 'storage_extension': {
-        const months = e.months;
-        if (e.status !== 'paid' || typeof months !== 'number' || !Number.isInteger(months) || months < 1 || months > 60) break;
-        // Extensions stack: each one adds its months to the later of "now" (its payment) and the current end.
-        const paidAt = new Date(e.occurred_at);
-        const from = extendedUntil && extendedUntil > paidAt ? extendedUntil : paidAt;
-        extendedUntil = addMonths(from, months);
+      case 'storage_extension':
+        // The newest record of each extension decides (as paid_storage_months does in the database): a later
+        // refunded, failed or cancelled record takes its months away again.
+        extensions.set(e.ref, e);
         break;
-      }
     }
+  }
+
+  // Only extensions whose newest status is 'paid' count; any other or unknown status grants nothing. They stack:
+  // each adds its months to the later of its payment time and the current end.
+  let extendedUntil: Date | null = null;
+  for (const e of [...extensions.values()].sort(byTime)) {
+    const months = e.months;
+    if (e.status !== 'paid' || typeof months !== 'number' || !Number.isInteger(months) || months < 1 || months > 60) continue;
+    const paidAt = new Date(e.occurred_at);
+    extendedUntil = addMonths(extendedUntil && extendedUntil > paidAt ? extendedUntil : paidAt, months);
   }
 
   const dispute = [...disputes.values()].some((status) => !DISPUTE_SETTLED.has(status));
