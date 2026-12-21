@@ -15,22 +15,41 @@ existing breaks.
 
 ## Prompt
 
-> Make exactly these database changes in one migration. Change no page, component or other table. Every new
+> Make exactly these database changes in **two migrations**, in this order. Change no page, component or other
+> table.
+> - **Migration A** contains only the enum value in section 1. Postgres cannot use a new enum value in the same
+>   transaction that adds it.
+> - **Migration B** contains everything else. In it, compare `payment_status` as text (`payment_status::text = 'waived_test'`)
+>   wherever it appears.
+>
+> Apart from that, keep to the rules below. Every new
 > routine is `SECURITY INVOKER`, `SET search_path = public`, and executable by `service_role` only: revoke it from
 > PUBLIC, anon and authenticated. Then regenerate the Supabase types.
 >
 > ### 1. Owner test orders (no payment)
 >
+> Migration A, alone:
 > ```sql
 > ALTER TYPE public.payment_status ADD VALUE IF NOT EXISTS 'waived_test';
 > ```
 >
-> Add a trigger `orders_guard_test_status` (BEFORE INSERT OR UPDATE on `public.orders`) that raises an exception when:
-> - a row gets `payment_status = 'waived_test'` while `current_setting('orvell.owner_test', true)` is not `'on'`.
->   Only the routine below sets that, so no admin form, browser or webhook can create a test order;
-> - an UPDATE changes `payment_status` from `'waived_test'` to anything else, or from anything else to `'waived_test'`.
->   A test order never becomes a payment and a payment never becomes a test order;
-> - a `'waived_test'` row has a non-null `stripe_payment_reference` or an `amount_pence` other than 0.
+> Migration B: add a trigger `orders_guard_test_status` (BEFORE INSERT OR UPDATE on `public.orders`) that raises
+> an exception only in these cases:
+> - **INSERT** of a row with `payment_status 'waived_test'` while `current_setting('orvell.owner_test', true)` is not
+>   `'on'`. Only the routine below sets that, so no admin form, browser or webhook can create a test order.
+> - **UPDATE** where `OLD.payment_status` and `NEW.payment_status` differ and either of them is `'waived_test'`. A
+>   test order never becomes a payment, and a payment never becomes a test order. Every other update of a test
+>   order (workflow stage, upload confirmation, delivery status, `updated_at`) must pass.
+> - Any row with `payment_status 'waived_test'` and a non-null `stripe_payment_reference`, or an `amount_pence` other
+>   than 0.
+>
+> Replace `issue_upload_invitation`, keeping its signature, grants and everything else unchanged. Change only the
+> first check, so that it also accepts owner test orders:
+> ```sql
+> PERFORM 1 FROM public.orders WHERE id = p_order_id
+>   AND (payment_status::text = 'paid' OR (payment_status::text = 'waived_test' AND stripe_payment_reference IS NULL))
+>   FOR UPDATE;
+> ```
 >
 > Routine:
 > `create_owner_test_order(p_email text, p_name text, p_business_name text, p_package_name text, p_photograph_count integer, p_created_by uuid, p_note text) RETURNS uuid`
@@ -82,7 +101,11 @@ existing breaks.
 >   - Find the order by `order_reference`. If there is none, return `'order_not_found'`.
 >   - Return `'email_mismatch'` unless `lower(photographer.email) = lower(p_email)`.
 >   - Insert `kind 'storage_extension'`, `ref p_session_id`, `status 'paid'`, `months`, `amount_pence` and
->     `source 'stripe'`. Return `'recorded'`.
+>     `source 'stripe'`.
+>   - Mark the session's open payment exception resolved, as `create_stripe_order` does
+>     (`UPDATE stripe_payment_exceptions SET status = 'resolved', order_id = <order>, resolved_at = now() WHERE stripe_session_id = p_session_id AND status <> 'resolved'`).
+>     Do this for both `'recorded'` and `'duplicate'`.
+>   - Return `'recorded'`.
 > - `record_admin_retention_event(p_order_id uuid, p_kind text, p_note text, p_admin_id uuid)`:
 >   - `p_kind` must be one of `cancelled`, `cancellation_withdrawn`, `hold_placed` or `hold_released`.
 >   - `p_admin_id` must have the admin role, and `p_note` must be 3 to 500 characters.
@@ -143,11 +166,16 @@ existing breaks.
 >   - never change `order_deliveries.status` or `downloaded_at`. Opening the page is not a download.
 > - Trigger on `order_deliveries` AFTER UPDATE OF status: when the new status is `superseded` or `rejected`, set
 >   that delivery's `delivery_download_links.url_ciphertext = NULL` and `erased_at = now()`.
+> - Keep period: enable `pg_cron`, and schedule a daily job `orvell_erase_old_download_links` that sets
+>   `url_ciphertext = NULL, erased_at = now()` for every link whose delivery's `dispatched_at` is more than 90 days
+>   ago (matching `DOWNLOAD_PAGE_KEEP_DAYS` in `src/lib/download-access.ts`). If `pg_cron` is not available, say so
+>   instead of skipping it.
 >
 > ### 5. Engine feed (`engine_order_changes`)
 >
 > Keep every existing key, the ordering, the cursor and the 3-second delay exactly as they are. Then:
-> - release `email` when `o.payment_status IN ('paid','waived_test')` (instead of `= 'paid'`);
+> - release `email` when `o.payment_status::text = 'paid'`, or when `o.payment_status::text = 'waived_test'` and
+>   `o.stripe_payment_reference IS NULL` (instead of `= 'paid'` alone);
 > - add these keys to each order object:
 >   - `'retention_events'`: a JSON array, oldest first (`ORDER BY occurred_at, event_id`), of
 >     `{kind, ref, status, occurred_at (ISO UTC), event_id, months, full_refund}` from `order_retention_events`;
@@ -170,6 +198,9 @@ None of these is done by this branch. Each one changes live Stripe and needs you
 
 1. **Each package Payment Link:**
    - Turn on *Require customers to accept your terms of service*, linking `https://orvellstudio.com/terms-and-conditions`.
+   - Set the custom acceptance text so that it also names the Privacy Policy, linking
+     `https://orvellstudio.com/privacy-policy`. Without it, the record would claim the customer accepted a policy
+     the checkbox never showed. Once a Data Processing Schedule exists, name it there too, for photographers.
    - Add a required dropdown custom field with key `order_type` and options `photographer` (label "I am a wedding
      photographer") and `direct` (label "I am the couple / direct customer").
    - Add metadata `terms_version = terms-2026-12-13` and `privacy_version = privacy-2026-12-13`. Add `dps_version`

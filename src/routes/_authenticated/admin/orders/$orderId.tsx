@@ -1,4 +1,4 @@
-import { isProductionOrder, isTestOrder, TEST_ORDER_LABEL, TEST_ORDER_PAYMENT_STATUS } from '@/lib/test-orders';
+import { isTestOrder, TEST_ORDER_LABEL, TEST_ORDER_PAYMENT_STATUS } from '@/lib/test-orders';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
@@ -151,7 +151,7 @@ const resendMessages: Record<string, string> = {
   already_sent: 'This email has already been sent, so it was not sent again.',
   switched_off: 'New order notifications are switched off in Settings.',
   suppressed: 'This address can no longer be emailed (it bounced, reported spam or unsubscribed).',
-  not_eligible: 'Order emails are only sent for paid Stripe orders and owner test orders.',
+  not_eligible: 'Order emails are only sent for paid Stripe orders. Owner test orders get none, because both emails confirm a payment.',
   order_not_found: 'This order could not be found.',
 };
 
@@ -169,12 +169,12 @@ function OrderEmails({ order }: { order: OrderRow }) {
     },
     onError: () => toast.error('The email could not be sent. The order is unaffected; please try again later.'),
   });
-  const eligible = isProductionOrder(order);
+  const eligible = order.payment_status === 'paid' && Boolean(order.stripe_payment_reference);
 
   return (
     <section className="admin-panel" aria-labelledby="emails-heading">
       <h2 id="emails-heading">Emails</h2>
-      {!eligible ? <p className="admin-muted">Order emails are only sent for paid Stripe orders and owner test orders.</p> : (
+      {!eligible ? <p className="admin-muted">Order emails are only sent for paid Stripe orders. Owner test orders get none, because both emails confirm a payment.</p> : (
         <ul className="admin-connections">
           {emailRows.map((row) => {
             const sentAt = order[row.column];

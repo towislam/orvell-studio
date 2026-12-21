@@ -25,7 +25,7 @@ function TestOrders() {
     mutationFn: (data: TestOrderInput) => createFn({ data }),
     onSuccess: async (result) => {
       setCreated(result);
-      toast.success(result.followUp === 'done' ? 'Test order created; the upload invitation has been sent.' : 'Test order created. Some follow-up steps failed: check the order page.');
+      toast.success(result.followUp === 'done' ? 'Test order created; the upload invitation has been sent (no order confirmation email).' : 'Test order created. Some follow-up steps failed: check the order page.');
       await queryClient.invalidateQueries({ queryKey: ['admin', 'orders'], refetchType: 'all' });
     },
     onError: () => setError('The test order could not be created. Nothing was saved.'),
@@ -52,8 +52,8 @@ function TestOrders() {
       <section className="admin-panel" aria-labelledby="test-order-heading">
         <h2 id="test-order-heading">Create a test order</h2>
         <p className="admin-muted">
-          Runs the complete customer journey (confirmation email, account, upload invitation, production and delivery) for a real package without taking a payment.
-          It is marked "{TEST_ORDER_LABEL}", is never counted as revenue and has no Stripe reference. Use an email address you control.
+          Runs the customer journey (account, upload invitation, production, approval and delivery) for a real package without taking a payment.
+          It is marked "{TEST_ORDER_LABEL}", is never counted as revenue and has no Stripe reference. The order confirmation and new-order emails are not sent, because both confirm a payment. Use an email address you control.
         </p>
         <form className="admin-form" onSubmit={handleSubmit}>
           <div className="form-field"><label htmlFor="packageName">Package</label><select id="packageName" name="packageName" defaultValue="ESSENTIAL">{packages.map((item) => <option key={item.name} value={item.name}>{item.name} ({item.photographs.toLocaleString('en-GB')} photographs)</option>)}</select></div>
