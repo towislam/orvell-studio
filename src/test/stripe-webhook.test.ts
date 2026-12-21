@@ -216,6 +216,26 @@ describe('Stripe checkout webhook: paid payments that cannot become an order', (
     expect(exceptions).toEqual([{ eventId: 'evt_1', eventType: 'checkout.session.completed', sessionId: 'cs_1', livemode: true, amountPence: amount, currency: changes && 'currency' in changes ? 'usd' : 'gbp', packageName, reason, status: 'open', attempts: 1 }]);
   });
 
+  it('accepts an owner-coupon discount only when Stripe figures add up, recording the amount paid', async () => {
+    const owner = { amount_total: 500, amount_subtotal: 32000, total_details: { amount_discount: 31500 }, discounts: [{ coupon: 'orvell-owner-2026-12', promotion_code: 'promo_1' }] };
+    const ok = setup(SIGNATURE_LINK, stripeCopy(owner));
+    expect((await deliver(ok.deps, event())).body.outcome).not.toBe('exception_recorded');
+    expect(ok.orders).toHaveLength(1);
+    expect(ok.orders[0]).toMatchObject({ amountPence: 500, packageName: 'SIGNATURE', photographCount: 800 });
+    expect(String((ok.orders[0] as { note?: string }).note)).toContain('Owner discount £315.00');
+    for (const bad of [
+      { ...owner, discounts: [{ coupon: 'SPRING10' }] },                       // a discount nobody approved
+      { ...owner, discounts: [] },                                              // no coupon at all
+      { ...owner, total_details: { amount_discount: 31000 } },                  // figures do not add up
+      { ...owner, amount_subtotal: 20000 },                                     // another package's price
+      { ...owner, amount_total: 0, total_details: { amount_discount: 32000 } }, // nothing paid
+    ]) {
+      const r = setup(SIGNATURE_LINK, stripeCopy(bad));
+      expect((await deliver(r.deps, event())).body).toMatchObject({ outcome: 'exception_recorded', reason: 'amount_does_not_match_package' });
+      expect(r.orders).toHaveLength(0);
+    }
+  });
+
   it('keeps one exception per session when both events arrive, and stores no customer details in it', async () => {
     const { deps, exceptions } = setup(SIGNATURE_LINK, stripeCopy({ amount_total: 38400 }));
     await deliver(deps, event());
