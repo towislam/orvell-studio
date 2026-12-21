@@ -1,3 +1,4 @@
+import { isTestOrder, TEST_ORDER_LABEL, TEST_ORDER_PAYMENT_STATUS } from '@/lib/test-orders';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
@@ -8,6 +9,8 @@ import { Button } from '@/components/ui/button';
 import { AdminError, AdminHeading, AdminNotFound, ConfirmDelete, formatDate, PaymentBadge, WorkflowBadge, WorkflowSteps } from '@/components/admin-ui';
 import { DeliveryReview } from '@/components/delivery-review';
 import { UploadInvitationPanel } from '@/components/upload-invitation-panel';
+import { OrderRetentionPanel } from '@/components/order-retention-panel';
+import { TermsAcceptancePanel } from '@/components/terms-acceptance-panel';
 import { supabase } from '@/integrations/supabase/client';
 import type { TablesUpdate } from '@/integrations/supabase/types';
 import { resendOrderEmail } from '@/lib/admin-order-emails.functions';
@@ -40,6 +43,8 @@ function OrderDetail() {
         <div className="admin-stack">
           <DeliveryReview orderId={order.id} />
           <UploadInvitationPanel order={order} />
+          <OrderRetentionPanel orderId={order.id} />
+          <TermsAcceptancePanel orderId={order.id} />
           <OrderSummary order={order} />
           <OrderEmails order={order} />
           <InternalNotes orderId={order.id} />
@@ -94,7 +99,12 @@ function OrderForm({ order }: { order: OrderRow }) {
       <h2 id="project-heading">Project</h2>
       <form className="admin-form" onSubmit={handleSubmit}>
         <div className="form-field"><label htmlFor="workflow_status">Workflow stage</label><select id="workflow_status" name="workflow_status" defaultValue={order.workflow_status}>{workflowStatuses.map((status, index) => <option key={status} value={status}>{index + 1}. {workflowLabels[status]}</option>)}</select></div>
-        <div className="form-field"><label htmlFor="payment_status">Payment status</label><select id="payment_status" name="payment_status" defaultValue={order.payment_status}>{paymentStatuses.map((status) => <option key={status} value={status}>{paymentLabels[status]}</option>)}</select></div>
+        {isTestOrder(order) ? (
+          // An owner test order never becomes a payment, and a payment never becomes a test order (the database refuses both).
+          <div className="form-field"><label htmlFor="payment_status">Payment status</label><input type="hidden" name="payment_status" value={order.payment_status} /><p id="payment_status" className="admin-muted">{TEST_ORDER_LABEL}</p></div>
+        ) : (
+          <div className="form-field"><label htmlFor="payment_status">Payment status</label><select id="payment_status" name="payment_status" defaultValue={order.payment_status}>{paymentStatuses.filter((status) => (status as string) !== TEST_ORDER_PAYMENT_STATUS).map((status) => <option key={status} value={status}>{paymentLabels[status]}</option>)}</select></div>
+        )}
         <div className="form-field form-wide"><label htmlFor="masv_upload_link">MASV upload link</label><input id="masv_upload_link" name="masv_upload_link" type="url" inputMode="url" placeholder="https://" maxLength={2000} defaultValue={order.masv_upload_link ?? ''} /></div>
         <div className="form-field form-wide"><label htmlFor="delivery_link">Final delivery link</label><input id="delivery_link" name="delivery_link" type="url" inputMode="url" placeholder="https://" maxLength={2000} defaultValue={order.delivery_link ?? ''} /></div>
         <div className="form-field form-wide"><label htmlFor="editing_instructions">Editing instructions</label><textarea id="editing_instructions" name="editing_instructions" maxLength={10000} defaultValue={order.editing_instructions} /></div>
@@ -141,7 +151,7 @@ const resendMessages: Record<string, string> = {
   already_sent: 'This email has already been sent, so it was not sent again.',
   switched_off: 'New order notifications are switched off in Settings.',
   suppressed: 'This address can no longer be emailed (it bounced, reported spam or unsubscribed).',
-  not_eligible: 'Order emails are only sent for paid Stripe orders.',
+  not_eligible: 'Order emails are only sent for paid Stripe orders. Owner test orders get none, because both emails confirm a payment.',
   order_not_found: 'This order could not be found.',
 };
 
@@ -164,7 +174,7 @@ function OrderEmails({ order }: { order: OrderRow }) {
   return (
     <section className="admin-panel" aria-labelledby="emails-heading">
       <h2 id="emails-heading">Emails</h2>
-      {!eligible ? <p className="admin-muted">Order emails are only sent for paid Stripe orders.</p> : (
+      {!eligible ? <p className="admin-muted">Order emails are only sent for paid Stripe orders. Owner test orders get none, because both emails confirm a payment.</p> : (
         <ul className="admin-connections">
           {emailRows.map((row) => {
             const sentAt = order[row.column];

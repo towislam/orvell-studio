@@ -1,3 +1,5 @@
+import { deriveRetentionFacts, parseRetentionEvents } from '@/lib/order-retention';
+import { untypedFrom } from '@/lib/untyped-rpc.server';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import type { Json } from '@/integrations/supabase/types';
 import { seedFromSecret, signDecision } from '@/lib/delivery-approval';
@@ -24,7 +26,9 @@ function createDecisionDeps(): DecisionDeps {
         .maybeSingle();
       if (error) throw new Error(`delivery lookup failed: ${error.code}`);
       if (!data) return null;
-      return { id: data.id, orderId: data.order_id, orderReference: data.order.order_reference, deliveryVersion: data.delivery_version, photoCount: data.photo_count, manifestChecksum: data.manifest_checksum, recipientEmail: data.recipient_email, registeredEmail: data.order.photographer.email, status: data.status };
+      const { data: events } = await untypedFrom(supabaseAdmin, 'order_retention_events').select('kind, ref, status, occurred_at, event_id').eq('order_id', data.order_id);
+      const cancelled = deriveRetentionFacts(parseRetentionEvents(events), []).cancelled_at !== null;
+      return { cancelled, id: data.id, orderId: data.order_id, orderReference: data.order.order_reference, deliveryVersion: data.delivery_version, photoCount: data.photo_count, manifestChecksum: data.manifest_checksum, recipientEmail: data.recipient_email, registeredEmail: data.order.photographer.email, status: data.status };
     },
     async approve(input) {
       const { data, error } = await supabaseAdmin.rpc('approve_order_delivery', { p_delivery_id: input.deliveryId, p_admin_id: input.adminId, p_nonce: input.nonce, p_approved_at: input.issuedAt, p_expires_at: input.expiresAt, p_kid: input.envelope.kid, p_payload: input.envelope.payload, p_signature: input.envelope.signature });

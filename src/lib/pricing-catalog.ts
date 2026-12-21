@@ -7,6 +7,13 @@ export const packages = [
   { name: 'ULTIMATE', photographs: 1500, paymentUrl: 'https://buy.stripe.com/dRm6oG61GeM58na49X1Fe04' },
 ].map(item => ({ ...item, pricePence: item.photographs * pricePerPhotographPence, recommended: item.name === 'SIGNATURE' }));
 
+/**
+ * Paid storage extension (retention rule R2). Prepared but OFF: it stays null until the owner creates the product
+ * and its Payment Link in Stripe (with a required text field `orvell_order_reference`) and approves the price and
+ * the number of months. Then set { paymentUrl, months, pricePence } here.
+ */
+export const storageExtension: { paymentUrl: string; months: number; pricePence: number } | null = null;
+
 export const packageInclusions = [
   'Professional photo culling',
   'Full wedding gallery editing',

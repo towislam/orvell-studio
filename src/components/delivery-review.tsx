@@ -1,10 +1,11 @@
 import { useServerFn } from '@tanstack/react-start';
-import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { formatDate } from '@/components/admin-ui';
 import { decideOrderDelivery } from '@/lib/admin-delivery.functions';
+import { getOrderRetention } from '@/lib/admin-retention.functions';
 import { deliveriesQuery } from '@/lib/admin-queries';
 import { asDeliveryStatus, deliveryLabels, deliveryTones } from '@/lib/delivery-status';
 
@@ -15,11 +16,15 @@ const messages: Record<string, string> = {
   not_staged: 'This delivery has already been decided or replaced by a newer version.',
   not_active: 'This delivery has already been sent, rejected or replaced.',
   recipient_changed: 'The photographer’s email has changed since this delivery was prepared, so it cannot be approved. A new version is needed.',
+  order_cancelled: 'This order is cancelled, so it cannot be approved or sent. Withdraw the cancellation under Retention first.',
   signing_unavailable: 'The approval signing key is missing, so nothing was approved.',
 };
 
 /** The owner's quality check: the newest version of an order, with Approve and Reject while a decision is open. */
 export function DeliveryReview({ orderId }: { orderId: string }) {
+  const retentionFn = useServerFn(getOrderRetention);
+  const retention = useQuery({ queryKey: ['admin', 'order-retention', orderId], queryFn: () => retentionFn({ data: { orderId } }) });
+  const cancelled = Boolean(retention.data?.facts.cancelled_at);
   const queryClient = useQueryClient();
   const { data: deliveries } = useSuspenseQuery(deliveriesQuery(orderId));
   const decide = useServerFn(decideOrderDelivery);
@@ -64,9 +69,10 @@ export function DeliveryReview({ orderId }: { orderId: string }) {
           </dl>
           {current.rejection_reason && <p className="admin-muted admin-gap">Reason given: {current.rejection_reason}</p>}
 
+          {cancelled && <p className="admin-muted admin-gap" role="status"><strong>Order cancelled.</strong> It cannot be approved or sent until the cancellation is withdrawn under Retention.</p>}
           {current.status === 'staged' && mode === 'idle' && (
             <div className="admin-head-actions admin-gap">
-              <Button type="button" className="studio-button" onClick={() => setMode('approve')}>Approve</Button>
+              <Button type="button" className="studio-button" disabled={cancelled} onClick={() => setMode('approve')}>Approve</Button>
               <Button type="button" variant="outline" className="studio-button" onClick={() => setMode('reject')}>Reject</Button>
             </div>
           )}

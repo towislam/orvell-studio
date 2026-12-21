@@ -60,8 +60,8 @@ type Delivery = { version: string; checksum: string; status: string; nonce: stri
 
 function world() {
   const orders = new Map([
-    [PAID, { orderReference: 'ORV-2026-7302', paymentStatus: 'paid', email: 'Emma@Example.com' }],
-    [UNPAID, { orderReference: 'ORV-2026-7303', paymentStatus: 'pending', email: 'unpaid@example.com' }],
+    [PAID, { orderReference: 'ORV-2026-7302', paymentStatus: 'paid', paymentReference: 'pi_test_contract', email: 'Emma@Example.com' }],
+    [UNPAID, { orderReference: 'ORV-2026-7303', paymentStatus: 'pending', paymentReference: null, email: 'unpaid@example.com' }],
   ]);
   const deliveries: Delivery[] = [];
   const nonces = new Set<string>();

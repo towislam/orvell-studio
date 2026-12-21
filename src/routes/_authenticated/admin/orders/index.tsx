@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { AdminError, AdminHeading, AdminNotFound, formatDate, PaymentBadge, WorkflowBadge } from '@/components/admin-ui';
 import { supabase } from '@/integrations/supabase/client';
 import { ordersQuery, photographersQuery, saveErrorMessage, type Photographer } from '@/lib/admin-queries';
-import { filterOrders, formatPence, isPaymentStatus, isWorkflowStatus, parsePoundsToPence, paymentLabels, paymentStatuses, workflowLabels, workflowStatuses, type PaymentStatus, type WorkflowStatus } from '@/lib/order-workflow';
+import { editablePaymentStatuses, filterOrders, formatPence, isPaymentStatus, isWorkflowStatus, parsePoundsToPence, paymentLabels, paymentStatuses, workflowLabels, workflowStatuses, type PaymentStatus, type WorkflowStatus } from '@/lib/order-workflow';
 import { packages } from '@/lib/pricing-catalog';
 
 type OrdersSearch = { q?: string; status?: WorkflowStatus; payment?: PaymentStatus };
@@ -51,7 +51,7 @@ function Orders() {
 
   return (
     <>
-      <AdminHeading eyebrow="Projects" title="Orders"><NewOrder photographers={photographers} /></AdminHeading>
+      <AdminHeading eyebrow="Projects" title="Orders"><Link to="/admin/test-orders" className="admin-side-link">Owner test order</Link><NewOrder photographers={photographers} /></AdminHeading>
       <div className="admin-filters">
         <div className="form-field"><label htmlFor="order-search">Search</label><input id="order-search" type="search" placeholder="Reference, photographer or package" value={search.q ?? ''} onChange={(event) => update({ q: event.target.value })} /></div>
         <div className="form-field"><label htmlFor="order-status">Workflow stage</label><select id="order-status" value={search.status ?? ''} onChange={(event) => update({ status: event.target.value })}><option value="">All stages</option>{workflowStatuses.map((status) => <option key={status} value={status}>{workflowLabels[status]}</option>)}</select></div>
@@ -146,7 +146,7 @@ function NewOrder({ photographers }: { photographers: Photographer[] }) {
             {packageName === CUSTOM && <div className="form-field form-wide"><label htmlFor="new-custom-name">Custom order name</label><input id="new-custom-name" name="custom_name" required maxLength={100} /></div>}
             <div className="form-field"><label htmlFor="new-count">Photographs</label><input id="new-count" inputMode="numeric" required value={count} onChange={(event) => setCount(event.target.value)} /></div>
             <div className="form-field"><label htmlFor="new-amount">Amount (£)</label><input id="new-amount" inputMode="decimal" required value={amount} onChange={(event) => setAmount(event.target.value)} /></div>
-            <div className="form-field"><label htmlFor="new-payment">Payment status</label><select id="new-payment" name="payment_status" defaultValue="pending">{paymentStatuses.map((status) => <option key={status} value={status}>{paymentLabels[status]}</option>)}</select></div>
+            <div className="form-field"><label htmlFor="new-payment">Payment status</label><select id="new-payment" name="payment_status" defaultValue="pending">{editablePaymentStatuses.map((status) => <option key={status} value={status}>{paymentLabels[status]}</option>)}</select></div>
             <div className="form-field"><label htmlFor="new-stripe">Stripe payment reference</label><input id="new-stripe" name="stripe_payment_reference" maxLength={200} placeholder="Optional" /></div>
             {error && <p className="form-wide text-sm text-destructive" role="alert">{error}</p>}
             <div className="form-wide"><Button type="submit" className="studio-button" disabled={create.isPending}>{create.isPending ? 'Saving…' : 'Create Order'}</Button></div>

@@ -50,6 +50,15 @@ describe('Owner delivery decision', () => {
     expect(sign).not.toHaveBeenCalled();
   });
 
+  it('refuses to approve a cancelled order, still allows rejecting it, and approves again once reinstated', async () => {
+    const cancelled = deps({ ...staged, cancelled: true });
+    expect(await decideDelivery(approveInput, cancelled.all)).toEqual({ outcome: 'order_cancelled' });
+    expect(cancelled.sign).not.toHaveBeenCalled();
+    expect(cancelled.approve).not.toHaveBeenCalled();
+    expect(await decideDelivery(rejectInput, cancelled.all)).toEqual({ outcome: 'rejected' });
+    expect(await decideDelivery(approveInput, deps({ ...staged, cancelled: false }).all)).toEqual({ outcome: 'approved' });
+  });
+
   it('refuses to decide without the signing key or an existing delivery', async () => {
     expect(await decideDelivery(approveInput, deps(staged, { signingSecret: undefined }).all)).toEqual({ outcome: 'signing_unavailable' });
     expect(await decideDelivery(rejectInput, deps(staged, { signingSecret: undefined }).all)).toEqual({ outcome: 'signing_unavailable' });

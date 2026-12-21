@@ -23,6 +23,7 @@ function createOrderEmailDeps(): OrderEmailDeps {
         amountPence: data.amount_pence,
         currency: data.currency,
         stylePreferences: data.style_preferences,
+        // Both order emails state that a payment was received, so an owner test order (no payment) never gets them.
         paidThroughStripe: data.payment_status === 'paid' && Boolean(data.stripe_payment_reference),
         customer: { name: data.photographer.name, businessName: data.photographer.business_name, email: data.photographer.email, phone: data.photographer.phone },
         sentAt: { confirmation: data.confirmation_email_sent_at, admin: data.admin_email_sent_at },

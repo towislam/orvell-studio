@@ -22,6 +22,7 @@ import { Route as ServicesRouteImport } from './routes/services'
 import { Route as TermsAndConditionsRouteImport } from './routes/terms-and-conditions'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as AuthenticatedAdminRouteRouteImport } from './routes/_authenticated/admin/route'
+import { Route as DTokenRouteImport } from './routes/d.$token'
 import { Route as UploadTokenRouteImport } from './routes/upload.$token'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin/index'
 import { Route as AuthenticatedAdminAnalyticsRouteImport } from './routes/_authenticated/admin/analytics'
@@ -32,6 +33,7 @@ import { Route as AuthenticatedAdminPaymentsRouteImport } from './routes/_authen
 import { Route as AuthenticatedAdminPhotographersRouteImport } from './routes/_authenticated/admin/photographers'
 import { Route as AuthenticatedAdminProjectsRouteImport } from './routes/_authenticated/admin/projects'
 import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authenticated/admin/settings'
+import { Route as AuthenticatedAdminTestOrdersRouteImport } from './routes/_authenticated/admin/test-orders'
 import { Route as AuthenticatedAdminTransfersRouteImport } from './routes/_authenticated/admin/transfers'
 import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
 import { Route as AuthenticatedAdminOrdersIndexRouteImport } from './routes/_authenticated/admin/orders/index'
@@ -114,6 +116,11 @@ const AuthenticatedAdminRouteRoute = AuthenticatedAdminRouteRouteImport.update({
   path: '/admin',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const DTokenRoute = DTokenRouteImport.update({
+  id: '/d/$token',
+  path: '/d/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UploadTokenRoute = UploadTokenRouteImport.update({
   id: '/upload/$token',
   path: '/upload/$token',
@@ -170,6 +177,12 @@ const AuthenticatedAdminSettingsRoute =
   AuthenticatedAdminSettingsRouteImport.update({
     id: '/settings',
     path: '/settings',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminTestOrdersRoute =
+  AuthenticatedAdminTestOrdersRouteImport.update({
+    id: '/test-orders',
+    path: '/test-orders',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
 const AuthenticatedAdminTransfersRoute =
@@ -284,6 +297,7 @@ export interface FileRoutesByFullPath {
   '/terms-and-conditions': typeof TermsAndConditionsRoute
   '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/account': typeof AuthenticatedAccountRoute
+  '/d/$token': typeof DTokenRoute
   '/upload/$token': typeof UploadTokenRoute
   '/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/admin/messages': typeof AuthenticatedAdminMessagesRoute
@@ -293,6 +307,7 @@ export interface FileRoutesByFullPath {
   '/admin/photographers': typeof AuthenticatedAdminPhotographersRoute
   '/admin/projects': typeof AuthenticatedAdminProjectsRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
+  '/admin/test-orders': typeof AuthenticatedAdminTestOrdersRoute
   '/admin/transfers': typeof AuthenticatedAdminTransfersRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
@@ -324,6 +339,7 @@ export interface FileRoutesByTo {
   '/services': typeof ServicesRoute
   '/terms-and-conditions': typeof TermsAndConditionsRoute
   '/account': typeof AuthenticatedAccountRoute
+  '/d/$token': typeof DTokenRoute
   '/upload/$token': typeof UploadTokenRoute
   '/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/admin/messages': typeof AuthenticatedAdminMessagesRoute
@@ -333,6 +349,7 @@ export interface FileRoutesByTo {
   '/admin/photographers': typeof AuthenticatedAdminPhotographersRoute
   '/admin/projects': typeof AuthenticatedAdminProjectsRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
+  '/admin/test-orders': typeof AuthenticatedAdminTestOrdersRoute
   '/admin/transfers': typeof AuthenticatedAdminTransfersRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
@@ -367,6 +384,7 @@ export interface FileRoutesById {
   '/terms-and-conditions': typeof TermsAndConditionsRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/_authenticated/account': typeof AuthenticatedAccountRoute
+  '/d/$token': typeof DTokenRoute
   '/upload/$token': typeof UploadTokenRoute
   '/_authenticated/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/_authenticated/admin/messages': typeof AuthenticatedAdminMessagesRoute
@@ -376,6 +394,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/photographers': typeof AuthenticatedAdminPhotographersRoute
   '/_authenticated/admin/projects': typeof AuthenticatedAdminProjectsRoute
   '/_authenticated/admin/settings': typeof AuthenticatedAdminSettingsRoute
+  '/_authenticated/admin/test-orders': typeof AuthenticatedAdminTestOrdersRoute
   '/_authenticated/admin/transfers': typeof AuthenticatedAdminTransfersRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
@@ -410,6 +429,7 @@ export interface FileRouteTypes {
     | '/terms-and-conditions'
     | '/admin'
     | '/account'
+    | '/d/$token'
     | '/upload/$token'
     | '/admin/analytics'
     | '/admin/messages'
@@ -419,6 +439,7 @@ export interface FileRouteTypes {
     | '/admin/photographers'
     | '/admin/projects'
     | '/admin/settings'
+    | '/admin/test-orders'
     | '/admin/transfers'
     | '/api/public/stripe-webhook'
     | '/admin/'
@@ -450,6 +471,7 @@ export interface FileRouteTypes {
     | '/services'
     | '/terms-and-conditions'
     | '/account'
+    | '/d/$token'
     | '/upload/$token'
     | '/admin/analytics'
     | '/admin/messages'
@@ -459,6 +481,7 @@ export interface FileRouteTypes {
     | '/admin/photographers'
     | '/admin/projects'
     | '/admin/settings'
+    | '/admin/test-orders'
     | '/admin/transfers'
     | '/api/public/stripe-webhook'
     | '/admin'
@@ -492,6 +515,7 @@ export interface FileRouteTypes {
     | '/terms-and-conditions'
     | '/_authenticated/admin'
     | '/_authenticated/account'
+    | '/d/$token'
     | '/upload/$token'
     | '/_authenticated/admin/analytics'
     | '/_authenticated/admin/messages'
@@ -501,6 +525,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/photographers'
     | '/_authenticated/admin/projects'
     | '/_authenticated/admin/settings'
+    | '/_authenticated/admin/test-orders'
     | '/_authenticated/admin/transfers'
     | '/api/public/stripe-webhook'
     | '/_authenticated/admin/'
@@ -533,6 +558,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   ServicesRoute: typeof ServicesRoute
   TermsAndConditionsRoute: typeof TermsAndConditionsRoute
+  DTokenRoute: typeof DTokenRoute
   UploadTokenRoute: typeof UploadTokenRoute
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
   ApiWorkflowsWorkflowIdStepsRoute: typeof ApiWorkflowsWorkflowIdStepsRoute
@@ -643,6 +669,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminRouteRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/d/$token': {
+      id: '/d/$token'
+      path: '/d/$token'
+      fullPath: '/d/$token'
+      preLoaderRoute: typeof DTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/upload/$token': {
       id: '/upload/$token'
       path: '/upload/$token'
@@ -711,6 +744,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/admin/settings'
       preLoaderRoute: typeof AuthenticatedAdminSettingsRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/admin/test-orders': {
+      id: '/_authenticated/admin/test-orders'
+      path: '/test-orders'
+      fullPath: '/admin/test-orders'
+      preLoaderRoute: typeof AuthenticatedAdminTestOrdersRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
     '/_authenticated/admin/transfers': {
@@ -844,6 +884,7 @@ interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminPhotographersRoute: typeof AuthenticatedAdminPhotographersRoute
   AuthenticatedAdminProjectsRoute: typeof AuthenticatedAdminProjectsRoute
   AuthenticatedAdminSettingsRoute: typeof AuthenticatedAdminSettingsRoute
+  AuthenticatedAdminTestOrdersRoute: typeof AuthenticatedAdminTestOrdersRoute
   AuthenticatedAdminTransfersRoute: typeof AuthenticatedAdminTransfersRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
   AuthenticatedAdminOrdersOrderIdRoute: typeof AuthenticatedAdminOrdersOrderIdRoute
@@ -861,6 +902,7 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
     AuthenticatedAdminPhotographersRoute: AuthenticatedAdminPhotographersRoute,
     AuthenticatedAdminProjectsRoute: AuthenticatedAdminProjectsRoute,
     AuthenticatedAdminSettingsRoute: AuthenticatedAdminSettingsRoute,
+    AuthenticatedAdminTestOrdersRoute: AuthenticatedAdminTestOrdersRoute,
     AuthenticatedAdminTransfersRoute: AuthenticatedAdminTransfersRoute,
     AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
     AuthenticatedAdminOrdersOrderIdRoute: AuthenticatedAdminOrdersOrderIdRoute,
@@ -897,6 +939,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   ServicesRoute: ServicesRoute,
   TermsAndConditionsRoute: TermsAndConditionsRoute,
+  DTokenRoute: DTokenRoute,
   UploadTokenRoute: UploadTokenRoute,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
   ApiWorkflowsWorkflowIdStepsRoute: ApiWorkflowsWorkflowIdStepsRoute,

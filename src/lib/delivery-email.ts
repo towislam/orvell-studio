@@ -31,6 +31,12 @@ export interface DeliveryEmailDeps {
   /** Must throw when the sent time could not be saved. */
   markSent(deliveryId: string, attempts: number): Promise<void>;
   eraseLink(deliveryId: string): Promise<void>;
+  /**
+   * The tracked ORVELL download page for this delivery (/d/<token>), prepared so it works before the email is
+   * opened. When given, the email carries this address instead of MASV's, and the sealed MASV link is kept
+   * (encrypted) for the page until the delivery is superseded or the page's keep period ends.
+   */
+  trackedLink?(deliveryId: string): Promise<string | null>;
   alert(kind: DeliveryEmailAlert, state: DeliveryEmailState, attempts: number): Promise<unknown>;
   markGaveUp(deliveryId: string): Promise<void>;
 }
@@ -79,9 +85,11 @@ export async function attemptDeliveryEmail(deliveryId: string, deps: DeliveryEma
   const attempts = state.attempts + 1;
   let result: 'sent' | 'suppressed';
   try {
-    const downloadUrl = await deps.openLink(deliveryId);
-    if (!downloadUrl) throw new DeliveryEmailFailure('link_unavailable');
-    result = await deps.send(deliveryId, downloadUrl);
+    const masvUrl = await deps.openLink(deliveryId);
+    if (!masvUrl) throw new DeliveryEmailFailure('link_unavailable');
+    const tracked = deps.trackedLink ? await deps.trackedLink(deliveryId) : null;
+    if (deps.trackedLink && !tracked) throw new DeliveryEmailFailure('tracked_link_unavailable');
+    result = await deps.send(deliveryId, tracked ?? masvUrl);
     // If the email went out but its sent time cannot be saved, the link is kept and the next attempt repeats
     // the send under the same key, which the email service recognises and does not deliver a second time.
     if (result === 'sent') {
@@ -100,7 +108,8 @@ export async function attemptDeliveryEmail(deliveryId: string, deps: DeliveryEma
     await quietly(() => deps.alert('suppressed', state, attempts));
     return 'suppressed';
   }
-  await quietly(() => deps.eraseLink(deliveryId));
+  // Without the tracked page nothing will open the link again, so it is erased at once.
+  if (!deps.trackedLink) await quietly(() => deps.eraseLink(deliveryId));
   return 'sent';
 }
 

@@ -29,6 +29,7 @@ export function exceptionReasonLabel(reason: string): string {
 /** What the administrator is told after pressing Reprocess. */
 export function reprocessMessage(outcome: string): { ok: boolean; text: string } {
   if (outcome === 'order_created') return { ok: true, text: 'Order created from this payment.' };
+  if (outcome === 'storage_extension_recorded') return { ok: true, text: 'Storage extension recorded for the customer’s order.' };
   if (outcome === 'duplicate' || outcome === 'already_resolved') return { ok: true, text: 'This payment already has an order. No second order was created.' };
   if (outcome === 'failed') return { ok: false, text: 'Stripe or the database could not be reached. Please try again shortly.' };
   if (outcome === 'not_found') return { ok: false, text: 'This record no longer exists.' };
