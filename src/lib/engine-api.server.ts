@@ -3,7 +3,7 @@ import type { Json } from '@/integrations/supabase/types';
 import { signEngineResponse, splitRawUrl } from '@/lib/engine-auth';
 import { downloadUrlFingerprint, sealDownloadUrl } from '@/lib/download-link';
 import { notifyDeliveryReady } from '@/lib/delivery-email-start.server';
-import { alertOwner, eraseDownloadLink, notifyDeliveryStaged } from '@/lib/notifications.server';
+import { alertOwner, notifyDeliveryStaged } from '@/lib/notifications.server';
 import { handleEngineRequest, type ChangeRow, type EngineDeps, type EngineEffect, type RpcResult, type StoredResponse } from '@/lib/engine-api';
 
 function rpcResult(data: Json | null, error: { code?: string } | null, what: string): RpcResult {
@@ -47,9 +47,9 @@ export function createEngineDeps(): EngineDeps {
       throw new Error(`idempotency save failed: ${error.code}`);
     },
     async loadOrder(orderId) {
-      const { data, error } = await supabaseAdmin.from('orders').select('order_reference, payment_status, photographer:photographers!inner(email)').eq('id', orderId).maybeSingle();
+      const { data, error } = await supabaseAdmin.from('orders').select('order_reference, payment_status, stripe_payment_reference, photographer:photographers!inner(email)').eq('id', orderId).maybeSingle();
       if (error) throw new Error(`order lookup failed: ${error.code}`);
-      return data ? { orderReference: data.order_reference, paymentStatus: data.payment_status, email: data.photographer.email } : null;
+      return data ? { orderReference: data.order_reference, paymentStatus: data.payment_status, paymentReference: data.stripe_payment_reference, email: data.photographer.email } : null;
     },
     async listChanges(after, take) {
       // Both cursor arguments are nullable in the database; the generated argument types are not.
@@ -80,13 +80,9 @@ export function createEngineDeps(): EngineDeps {
     },
     async markDownloaded(input) {
       const { data, error } = await supabaseAdmin.rpc('engine_mark_downloaded', { p_order_id: input.orderId, p_delivery_version: input.deliveryVersion, p_masv_package_id: input.masvPackageId, p_evidence: input.evidence as Json });
-      const result = rpcResult(data, error, 'download');
-      // Once the photographs are downloaded the stored link has no further use and is removed.
-      if (result.outcome === 'downloaded') {
-        const { data: delivery } = await supabaseAdmin.from('order_deliveries').select('id').eq('order_id', input.orderId).eq('delivery_version', input.deliveryVersion).maybeSingle();
-        if (delivery) await eraseDownloadLink(delivery.id);
-      }
-      return result;
+      // The sealed link is kept after a verified download so the customer can download again from the tracked
+      // page until its keep period ends or the delivery is superseded (owner decision, 21 Dec 2026).
+      return rpcResult(data, error, 'download');
     },
     async recordDownloadLink(input) {
       const secret = process.env['DELIVERY_SIGNING_PRIVATE_KEY'];

@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { packages } from '@/lib/pricing-catalog';
+import { packages, storageExtension } from '@/lib/pricing-catalog';
+import { orderEventTypes, processOrderEvent, storageExtensionOrderReference, type OrderEventDeps } from '@/lib/stripe-order-events';
 
 /**
  * Stripe Checkout webhook rules, free of any database or network code so they can be tested.
@@ -48,6 +49,7 @@ const eventSchema = z.object({
   id: z.string().regex(SAFE_ID),
   type: z.string().max(255),
   livemode: z.boolean(),
+  created: z.number().int().positive().nullish().catch(null),
   data: z.object({ object: z.unknown() }),
 });
 
@@ -70,10 +72,13 @@ const retrievedSessionSchema = z.object({
   payment_link: lenientText,
   payment_intent: lenientText,
   customer_details: z.object({ email: lenientText, name: lenientText, phone: lenientText, business_name: lenientText }).nullish().catch(null),
+  /** Stripe's record of the Terms of Service checkbox on the Payment Link ("accepted" when ticked). */
+  consent: z.object({ terms_of_service: lenientText }).nullish().catch(null),
+  custom_fields: z.array(z.unknown()).max(10).nullish().catch(null),
 });
 
 /** Which Stripe event and Checkout Session a decision is about. These references are not sensitive. */
-export type SessionRef = { eventId: string; eventType: string; sessionId: string; livemode: boolean };
+export type SessionRef = { eventId: string; eventType: string; sessionId: string; livemode: boolean; /** Stripe's creation time of the event, seconds; absent when an administrator reprocesses. */ eventCreated?: number | null };
 
 /** A payment Stripe confirms as paid that could not become an order. Holds no customer details. */
 export type PaidException = SessionRef & { amountPence: number | null; currency: string | null; packageName: string | null; reason: string };
@@ -99,15 +104,24 @@ export type ProcessDeps = {
   recordPaidException: (exception: PaidException) => Promise<void>;
   /** Runs once, after a new order has been saved (never for a duplicate). Its failure never affects the order or the answer to Stripe. */
   onOrderCreated?: (orderId: string) => Promise<void>;
+  /** Runs once, after a new order has been saved, with the Checkout Session it came from (terms acceptance). Never throws into the order. */
+  onOrderSession?: (orderId: string, session: CheckoutSessionFacts, ref: SessionRef) => Promise<void>;
+  /** Records a paid storage extension against an existing order. Absent until the owner configures the product. */
+  recordStorageExtension?: (extension: StorageExtensionRecord) => Promise<'recorded' | 'duplicate' | 'order_not_found' | 'email_mismatch'>;
 };
 
-export type WebhookDeps = ProcessDeps & {
+/** What the terms-acceptance rules read from Stripe's copy of the session. */
+export type CheckoutSessionFacts = { id: string; livemode: boolean; paymentLink: string; consentTermsOfService: string | null; customFields: unknown[] };
+
+export type StorageExtensionRecord = { sessionId: string; stripeEventId: string; livemode: boolean; orderReference: string; email: string; months: number; amountPence: number; occurredAt: string };
+
+export type WebhookDeps = ProcessDeps & Partial<OrderEventDeps> & {
   /** Signing secrets: live for real payments, test only while testing in Stripe test mode. */
   secrets: { live?: string | undefined; test?: string | undefined };
   nowSeconds: number;
 };
 
-export type ProcessOutcome = 'order_created' | 'duplicate' | 'ignored' | 'exception_recorded';
+export type ProcessOutcome = 'order_created' | 'duplicate' | 'ignored' | 'exception_recorded' | 'storage_extension_recorded' | 'recorded';
 export type ProcessResult = { outcome: ProcessOutcome; reason?: string };
 
 /** One safe line per delivery: references and outcome only, never secrets, signatures or customer details. */
@@ -132,13 +146,40 @@ export async function processCheckoutSession(ref: SessionRef, deps: ProcessDeps)
   // Stripe confirms this payment was taken: from here nothing is dropped without a record.
   const amountPence = session.amount_total ?? null;
   const currency = session.currency?.toLowerCase().slice(0, 10) ?? null;
+  const base = { eventId: ref.eventId, eventType: ref.eventType, sessionId: ref.sessionId, livemode: ref.livemode };
   const refuse = async (reason: string, packageName: string | null = null): Promise<ProcessResult> => {
-    await deps.recordPaidException({ ...ref, amountPence, currency, packageName, reason });
+    await deps.recordPaidException({ ...base, amountPence, currency, packageName, reason });
     return { outcome: 'exception_recorded', reason };
   };
 
   if (session.mode !== 'payment' || !session.payment_link) return refuse('not_a_package_payment_link');
   if (currency !== 'gbp') return refuse('unexpected_currency');
+
+  // A paid storage extension for an existing order (its own Payment Link), never a new order.
+  if (storageExtension && deps.recordStorageExtension) {
+    const isExtension = ref.livemode
+      ? (await deps.livePaymentLinkUrl(session.payment_link)) === storageExtension.paymentUrl
+      : storageExtensionOrderReference(session.custom_fields) !== null && amountPence === storageExtension.pricePence;
+    if (isExtension) {
+      if (amountPence !== storageExtension.pricePence) return refuse('storage_extension_amount_mismatch', 'STORAGE EXTENSION');
+      const orderReference = storageExtensionOrderReference(session.custom_fields);
+      const email = session.customer_details?.email?.trim().toLowerCase() ?? '';
+      if (!orderReference) return refuse('storage_extension_no_order_reference', 'STORAGE EXTENSION');
+      const stored = await deps.recordStorageExtension({
+        sessionId: session.id,
+        stripeEventId: ref.eventId,
+        livemode: ref.livemode,
+        orderReference,
+        email,
+        months: storageExtension.months,
+        amountPence: amountPence ?? 0,
+        occurredAt: new Date((ref.eventCreated ?? Math.floor(Date.now() / 1000)) * 1000).toISOString(),
+      });
+      // An extension that cannot be matched to the customer's own order is money taken: an administrator decides.
+      if (stored === 'order_not_found' || stored === 'email_mismatch') return refuse(`storage_extension_${stored}`, 'STORAGE EXTENSION');
+      return { outcome: stored === 'recorded' ? 'storage_extension_recorded' : 'duplicate' };
+    }
+  }
 
   let item: (typeof packages)[number] | undefined;
   if (ref.livemode) {
@@ -173,11 +214,18 @@ export async function processCheckoutSession(ref: SessionRef, deps: ProcessDeps)
   } catch (error) {
     // The payment is real, so leave a visible record even though the caller will also ask Stripe to retry.
     try {
-      await deps.recordPaidException({ ...ref, amountPence, currency, packageName, reason: 'order_creation_failed' });
+      await deps.recordPaidException({ ...base, amountPence, currency, packageName, reason: 'order_creation_failed' });
     } catch {
       // The retry requested by the rethrown error is the remaining safety net.
     }
     throw error;
+  }
+  if (order && deps.onOrderSession) {
+    try {
+      await deps.onOrderSession(order.id, { id: session.id, livemode: session.livemode, paymentLink: session.payment_link, consentTermsOfService: session.consent?.terms_of_service ?? null, customFields: session.custom_fields ?? [] }, ref);
+    } catch {
+      // The order is saved; a missing acceptance record keeps the order local only and shows on the admin page.
+    }
   }
   if (order && deps.onOrderCreated) {
     try {
@@ -224,6 +272,18 @@ export async function handleStripeWebhook(rawBody: string, signatureHeader: stri
   const context: Partial<WebhookLog> = { event: event.data.id, type: SAFE_TYPE.test(event.data.type) ? event.data.type : 'unknown', livemode: event.data.livemode };
   // A live event must carry the live signature and a test event the test one; a wrong secret is worth a retry once fixed.
   if (event.data.livemode !== signedLive) return reject(400, 'mode_mismatch', context);
+  if (orderEventTypes.includes(event.data.type)) {
+    // Refunds and disputes of existing orders: recorded once each, never creating or changing an order's price.
+    const named = z.object({ id: z.string().regex(SAFE_ID) }).safeParse(event.data.data.object);
+    if (!named.success || !event.data.created) return accept({ outcome: 'ignored', reason: 'invalid_payload' }, context);
+    if (!deps.retrieveStripeObject || !deps.recordOrderEvent) return accept({ outcome: 'ignored', reason: 'order_events_not_configured' }, context);
+    try {
+      const result = await processOrderEvent({ id: event.data.id, type: event.data.type, livemode: event.data.livemode, created: event.data.created, objectId: named.data.id }, { retrieveStripeObject: deps.retrieveStripeObject, recordOrderEvent: deps.recordOrderEvent });
+      return accept(result, context);
+    } catch (error) {
+      return reject(500, 'processing_failed', { ...context, error: safeErrorText(error) });
+    }
+  }
   if (!handledEventTypes.includes(event.data.type)) return accept({ outcome: 'ignored', reason: 'event_type_not_handled' }, context);
 
   const claimed = claimedSessionSchema.safeParse(event.data.data.object);
@@ -233,7 +293,7 @@ export async function handleStripeWebhook(rawBody: string, signatureHeader: stri
   if (claimed.data.payment_status && claimed.data.payment_status !== 'paid') return accept({ outcome: 'ignored', reason: 'not_paid' }, context);
 
   try {
-    const result = await processCheckoutSession({ eventId: event.data.id, eventType: event.data.type, sessionId: claimed.data.id, livemode: event.data.livemode }, deps);
+    const result = await processCheckoutSession({ eventId: event.data.id, eventType: event.data.type, sessionId: claimed.data.id, livemode: event.data.livemode, eventCreated: event.data.created ?? null }, deps);
     return accept(result, context);
   } catch (error) {
     // Database or Stripe trouble: a 500 makes Stripe deliver the event again later.

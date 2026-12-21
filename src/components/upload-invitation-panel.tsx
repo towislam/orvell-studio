@@ -1,3 +1,4 @@
+import { isProductionOrder } from '@/lib/test-orders';
 import { useServerFn } from '@tanstack/react-start';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -92,7 +93,7 @@ export function UploadInvitationPanel({ order }: { order: OrderRow }) {
   const attempts = current ? data.attempts.filter((attempt) => attempt.invitation_id === current.id) : [];
   const pending = data.attempts.some((attempt) => attempt.status === 'started' || attempt.status === 'reported');
   const working = issuing.isPending || revoking.isPending || checking.isPending || withdrawing.isPending;
-  const paid = order.payment_status === 'paid';
+  const paid = isProductionOrder(order);
 
   return (
     <section className="admin-panel" aria-labelledby="upload-heading">

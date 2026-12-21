@@ -1,3 +1,4 @@
+import { isProductionOrder } from '@/lib/test-orders';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import type { Json } from '@/integrations/supabase/types';
 import { sendTemplateEmail } from '@/lib/email-templates/send-email';
@@ -37,9 +38,9 @@ export async function issueInvitationForOrder(orderId: string, reason: 'order_cr
   try {
     const ready = await uploadReadiness();
     if (!ready.ready) return done(orderId, reason, { outcome: 'uploads_not_ready', detail: ready.reason });
-    const { data: order, error } = await supabaseAdmin.from('orders').select('id, order_reference, package_name, photograph_count, payment_status, photographer:photographers!inner(name, email)').eq('id', orderId).maybeSingle();
+    const { data: order, error } = await supabaseAdmin.from('orders').select('id, order_reference, package_name, photograph_count, payment_status, stripe_payment_reference, photographer:photographers!inner(name, email)').eq('id', orderId).maybeSingle();
     if (error) throw new Error(`order lookup failed: ${error.code}`);
-    if (!order || order.payment_status !== 'paid') return done(orderId, reason, { outcome: 'order_not_eligible' });
+    if (!order || !isProductionOrder(order)) return done(orderId, reason, { outcome: 'order_not_eligible' });
 
     const token = newInvitationToken();
     const expiresAt = expiryFor(new Date());

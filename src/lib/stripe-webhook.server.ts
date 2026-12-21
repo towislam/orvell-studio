@@ -3,6 +3,11 @@ import { alertOwner, ensurePhotographerAccount } from '@/lib/notifications.serve
 import { sendOrderEmailsFor } from '@/lib/order-emails.server';
 import { issueInvitationForOrder } from '@/lib/upload-invitations.server';
 import { processCheckoutSession, safeErrorText, type ProcessDeps, type WebhookDeps } from '@/lib/stripe-webhook';
+import type { OrderEventDeps } from '@/lib/stripe-order-events';
+import { recordTermsAcceptanceForOrder } from '@/lib/terms-acceptance.server';
+import { untypedRpc } from '@/lib/untyped-rpc.server';
+
+const stripeKey = (livemode: boolean) => process.env[livemode ? 'STRIPE_SECRET_KEY' : 'STRIPE_SECRET_KEY_TEST'];
 
 async function stripeGet(path: string, key: string, what: string): Promise<unknown | null> {
   const response = await fetch(`https://api.stripe.com/v1/${path}`, { headers: { Authorization: `Bearer ${key}` } });
@@ -50,6 +55,24 @@ function createProcessDeps(): ProcessDeps {
       if (error) throw new Error(`order could not be created: ${error.code}`);
       return typeof data === 'string' ? { id: data } : null;
     },
+    async onOrderSession(orderId, session, ref) {
+      await recordTermsAcceptanceForOrder(orderId, session, ref);
+    },
+    async recordStorageExtension(extension) {
+      const { data, error } = await untypedRpc(supabaseAdmin, 'record_storage_extension', {
+        p_order_reference: extension.orderReference,
+        p_email: extension.email,
+        p_session_id: extension.sessionId,
+        p_stripe_event_id: extension.stripeEventId,
+        p_livemode: extension.livemode,
+        p_months: extension.months,
+        p_amount_pence: extension.amountPence,
+        p_occurred_at: extension.occurredAt,
+      });
+      if (error) throw new Error(`storage extension could not be recorded: ${error.code ?? 'unknown'}`);
+      if (data === 'recorded' || data === 'duplicate' || data === 'order_not_found' || data === 'email_mismatch') return data;
+      throw new Error('storage extension: unexpected answer');
+    },
     async onOrderCreated(orderId) {
       await sendOrderEmailsFor(orderId, ['confirmation', 'admin'], 'order_created');
       await ensurePhotographerAccount(orderId);
@@ -72,16 +95,53 @@ function createProcessDeps(): ProcessDeps {
   };
 }
 
+/** Refunds and disputes of existing orders. */
+function createOrderEventDeps(): OrderEventDeps {
+  return {
+    async retrieveStripeObject(kind, id, livemode) {
+      const key = stripeKey(livemode);
+      if (!key) {
+        if (livemode) throw new Error('STRIPE_SECRET_KEY is not configured');
+        return null;
+      }
+      const pattern = { disputes: /^(dp|du)_[A-Za-z0-9]+$/, refunds: /^(re|pyr)_[A-Za-z0-9]+$/, charges: /^(ch|py)_[A-Za-z0-9]+$/ }[kind];
+      if (!pattern.test(id)) return null;
+      return stripeGet(`${kind}/${id}`, key, kind.slice(0, -1));
+    },
+    async recordOrderEvent(record) {
+      // One routine stores the event once (unique Stripe event id), marks the order changed for the engine feed and,
+      // for a completed full refund of a paid order, sets its payment status to refunded.
+      const { data, error } = await untypedRpc(supabaseAdmin, 'record_stripe_order_event', {
+        p_stripe_event_id: record.stripeEventId,
+        p_livemode: record.livemode,
+        p_payment_reference: record.paymentReference,
+        p_kind: record.kind,
+        p_ref: record.ref,
+        p_status: record.status,
+        p_occurred_at: record.occurredAt,
+        p_full_refund: record.fullRefund,
+      });
+      if (error) throw new Error(`order event could not be recorded: ${error.code ?? 'unknown'}`);
+      if (data === 'recorded' || data === 'duplicate' || data === 'order_not_found') {
+        if (data === 'recorded' && record.kind === 'dispute') await alertOwner(`dispute-${record.ref}`, 'A payment has been disputed', 'Stripe reports a dispute on an order. The order is protected from storage clean-up until the dispute is resolved.', '/admin/orders', 'Open orders');
+        return data;
+      }
+      throw new Error('order event: unexpected answer');
+    },
+  };
+}
+
 /** Everything the webhook needs. Runs only after the route has the raw signed request. */
 export function createWebhookDeps(): WebhookDeps {
   return {
     ...createProcessDeps(),
+    ...createOrderEventDeps(),
     secrets: { live: process.env['STRIPE_WEBHOOK_SECRET'], test: process.env['STRIPE_WEBHOOK_SECRET_TEST'] },
     nowSeconds: Math.floor(Date.now() / 1000),
   };
 }
 
-export type ReprocessResult = { outcome: 'order_created' | 'duplicate' | 'ignored' | 'exception_recorded' | 'failed' | 'not_found' | 'already_resolved'; reason?: string };
+export type ReprocessResult = { outcome: 'order_created' | 'duplicate' | 'ignored' | 'exception_recorded' | 'storage_extension_recorded' | 'recorded' | 'failed' | 'not_found' | 'already_resolved'; reason?: string };
 
 /**
  * Runs a recorded exception through the same rules as the webhook, asking Stripe again.

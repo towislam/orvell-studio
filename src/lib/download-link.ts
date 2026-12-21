@@ -22,7 +22,7 @@ export function isMasvDownloadUrl(value: unknown): value is string {
   }
 }
 
-async function derive(secret: string, purpose: 'encrypt' | 'fingerprint'): Promise<CryptoKey> {
+async function derive(secret: string, purpose: 'encrypt' | 'fingerprint' | 'access'): Promise<CryptoKey> {
   const base = await crypto.subtle.importKey('raw', encoder.encode(secret), 'HKDF', false, ['deriveKey']);
   const params = { name: 'HKDF', hash: 'SHA-256', salt: encoder.encode(LABEL), info: encoder.encode(purpose) };
   return purpose === 'encrypt'
@@ -53,4 +53,20 @@ export async function openDownloadUrl(secret: string, deliveryId: string, sealed
 export async function downloadUrlFingerprint(secret: string, url: string): Promise<string> {
   const mac = await crypto.subtle.sign('HMAC', await derive(secret, 'fingerprint'), encoder.encode(url));
   return Array.from(new Uint8Array(mac), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * The secret part of the tracked ORVELL download page address (/d/<token>) for one delivery. Derived from the
+ * delivery id with a key that never leaves the server, so every email attempt carries the same address and
+ * nothing needs storing but its hash. It names no order and reveals nothing.
+ */
+export async function downloadAccessToken(secret: string, deliveryId: string): Promise<string> {
+  const mac = await crypto.subtle.sign('HMAC', await derive(secret, 'access'), encoder.encode(deliveryId));
+  return base64Url(new Uint8Array(mac));
+}
+
+/** How the token is stored and looked up: SHA-256, hex. */
+export async function hashAccessToken(token: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', encoder.encode(token));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }

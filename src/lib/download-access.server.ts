@@ -1,0 +1,35 @@
+import { supabaseAdmin } from '@/integrations/supabase/client.server';
+import { hashAccessToken, isMasvDownloadUrl, openDownloadUrl } from '@/lib/download-link';
+import type { DownloadAccessDeps } from '@/lib/download-access';
+import { eraseDownloadLink } from '@/lib/notifications.server';
+import { untypedFrom, untypedRpc } from '@/lib/untyped-rpc.server';
+
+// Database access for the tracked download page. Logs carry the delivery id and an outcome only: never the
+// token or the address.
+export function createDownloadAccessDeps(): DownloadAccessDeps {
+  return {
+    hashToken: hashAccessToken,
+    async findLink(tokenHash) {
+      const { data, error } = await untypedFrom(supabaseAdmin, 'delivery_download_links').select('delivery_id, url_ciphertext, delivery:order_deliveries!inner(status, dispatched_at)').eq('access_token_hash', tokenHash).maybeSingle();
+      if (error) throw new Error(`download page lookup failed: ${error.code ?? 'unknown'}`);
+      const row = data as { delivery_id: string; url_ciphertext: string | null; delivery: { status: string; dispatched_at: string | null } } | null;
+      return row ? { deliveryId: row.delivery_id, status: row.delivery.status, dispatchedAt: row.delivery.dispatched_at, hasLink: Boolean(row.url_ciphertext) } : null;
+    },
+    async recordOpen(deliveryId, at) {
+      const { error } = await untypedRpc(supabaseAdmin, 'record_download_page_open', { p_delivery_id: deliveryId, p_at: at });
+      if (error) console.error('[download-page]', JSON.stringify({ delivery: deliveryId, outcome: 'open_not_recorded' }));
+    },
+    async openLink(deliveryId) {
+      const secret = process.env['DELIVERY_SIGNING_PRIVATE_KEY'];
+      const { data } = await supabaseAdmin.from('delivery_download_links').select('url_ciphertext').eq('delivery_id', deliveryId).maybeSingle();
+      if (!secret || !data?.url_ciphertext) return null;
+      try {
+        const url = await openDownloadUrl(secret, deliveryId, data.url_ciphertext);
+        return isMasvDownloadUrl(url) ? url : null;
+      } catch {
+        return null;
+      }
+    },
+    eraseLink: eraseDownloadLink,
+  };
+}

@@ -1,7 +1,9 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { sendTemplateEmail } from '@/lib/email-templates/send-email';
 import { CONTACT } from '@/lib/email-templates/shared';
-import { isMasvDownloadUrl, openDownloadUrl } from '@/lib/download-link';
+import { downloadAccessToken, hashAccessToken, isMasvDownloadUrl, openDownloadUrl } from '@/lib/download-link';
+import { PUBLIC_SITE_ORIGIN } from '@/lib/site-url';
+import { untypedFrom } from '@/lib/untyped-rpc.server';
 import { alertOwner, eraseDownloadLink } from '@/lib/notifications.server';
 import { DeliveryEmailFailure, attemptDeliveryEmail, deliveryEmailAlertText, giveUpDeliveryEmail, type DeliveryEmailDeps, type DeliveryEmailOutcome } from '@/lib/delivery-email';
 
@@ -51,6 +53,15 @@ function createDeps(): DeliveryEmailDeps {
       if (error) throw new DeliveryEmailFailure('status_not_saved');
     },
     eraseLink: eraseDownloadLink,
+    async trackedLink(deliveryId) {
+      // The same address on every attempt (derived, not random), stored only as a hash for the page to look up.
+      const secret = process.env['DELIVERY_SIGNING_PRIVATE_KEY'];
+      if (!secret) return null;
+      const token = await downloadAccessToken(secret, deliveryId);
+      const { error } = await untypedFrom(supabaseAdmin, 'delivery_download_links').update({ access_token_hash: await hashAccessToken(token) }).eq('delivery_id', deliveryId);
+      if (error) throw new DeliveryEmailFailure('tracked_link_not_saved');
+      return `${PUBLIC_SITE_ORIGIN}/d/${token}`;
+    },
     alert(kind, state, attempts) {
       const text = deliveryEmailAlertText(kind, attempts);
       return alertOwner(`delivery-email-${kind}-${state.id}`, text.title, text.detail, `/admin/orders/${state.orderId}`, 'Open the order');

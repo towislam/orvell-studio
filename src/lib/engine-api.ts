@@ -1,3 +1,5 @@
+import { toEngineOrder } from '@/lib/engine-order-feed';
+import { isProductionOrder } from '@/lib/test-orders';
 import type { WorkflowStatus } from '@/lib/order-workflow';
 import { isMasvDownloadUrl } from '@/lib/download-link';
 import { authenticateEngineRequest, ENGINE_MAX_BODY_BYTES, ENGINE_PREFIX, splitRawUrl, type EngineRequest } from '@/lib/engine-auth';
@@ -9,7 +11,7 @@ import { authenticateEngineRequest, ENGINE_MAX_BODY_BYTES, ENGINE_PREFIX, splitR
 
 export type RpcResult = { outcome: string } & Record<string, unknown>;
 export type StoredResponse = { method: string; endpoint: string; bodyHash: string; status: number; body: unknown };
-export type EngineOrder = { orderReference: string; paymentStatus: string; email: string };
+export type EngineOrder = { orderReference: string; paymentStatus: string; paymentReference: string | null; email: string };
 export type ChangeRow = {
   order_id: string;
   changed_at: string;
@@ -131,7 +133,7 @@ export async function handleEngineRequest(request: EngineRequest, deps: EngineDe
     }
     // One more than asked for, only to learn whether another page exists.
     const rows = await deps.listChanges(after, limit + 1);
-    const page = rows.slice(0, limit).map((row) => ({ ...row, workflow_status: toEngineWorkflowStatus(row['workflow_status']) }));
+    const page = rows.slice(0, limit).map((row) => ({ ...toEngineOrder(row), workflow_status: toEngineWorkflowStatus(row['workflow_status']) }) as unknown as ChangeRow);
     const last = page[page.length - 1];
     return reply(200, { orders: page, next: last ? { changed_at: last.changed_at, order_id: last.order_id } : after, more: rows.length > limit, as_of: deps.now.toISOString() }, 'changes', 'listed');
   }
@@ -145,8 +147,8 @@ export async function handleEngineRequest(request: EngineRequest, deps: EngineDe
     const order = await deps.loadOrder(orderId);
     if (!order) return reply(404, { error: 'order_not_found' }, endpoint, 'order_not_found', orderId);
     if (json['purpose'] !== 'prepare' && json['purpose'] !== 'dispatch') return reply(400, { error: 'invalid_purpose' }, endpoint, 'invalid_purpose', orderId);
-    // The customer's address is released for paid orders only.
-    if (order.paymentStatus !== 'paid') return reply(409, { error: 'not_paid' }, endpoint, 'not_paid', orderId);
+    // The customer's address is released for paid orders and owner test orders only.
+    if (!isProductionOrder({ payment_status: order.paymentStatus, stripe_payment_reference: order.paymentReference })) return reply(409, { error: 'not_paid' }, endpoint, 'not_paid', orderId);
     return reply(200, { email: order.email }, endpoint, `contact_${json['purpose']}`, orderId);
   }
 

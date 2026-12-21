@@ -18,12 +18,18 @@ export const workflowLabels: Record<WorkflowStatus, string> = {
   completed: 'Completed',
 };
 
-export const paymentLabels: Record<PaymentStatus, string> = {
+// `waived_test` (owner test order, no payment) is added by the Phase 1 schema change; listed here already so the
+// label exists the moment the generated types include it. It is never revenue: revenue counts `paid` only.
+export const paymentLabels = {
   pending: 'Pending',
   paid: 'Paid',
   failed: 'Failed',
   refunded: 'Refunded',
-};
+  waived_test: 'Owner test (no payment)',
+} as Record<PaymentStatus, string>;
+
+/** Statuses an administrator may pick by hand. An owner test order is made only by createOwnerTestOrder. */
+export const editablePaymentStatuses: readonly PaymentStatus[] = paymentStatuses.filter((status) => (status as string) !== 'waived_test');
 
 export function isWorkflowStatus(value: unknown): value is WorkflowStatus {
   return typeof value === 'string' && (workflowStatuses as readonly string[]).includes(value);

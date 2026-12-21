@@ -3,7 +3,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { AdminError, AdminHeading, AdminNotFound, formatDate, PendingList } from '@/components/admin-ui';
 import { useOrderUpdate } from '@/hooks/use-order-update';
 import { ordersQuery } from '@/lib/admin-queries';
-import { formatPence, isPaymentStatus, paymentLabels, paymentStatuses, paymentTotals, type PaymentStatus } from '@/lib/order-workflow';
+import { editablePaymentStatuses, formatPence, isPaymentStatus, paymentLabels, paymentStatuses, paymentTotals, type PaymentStatus } from '@/lib/order-workflow';
 
 type PaymentsSearch = { status?: PaymentStatus };
 
@@ -54,8 +54,8 @@ function Payments() {
                   <td>{order.photographer?.business_name ?? '—'}</td>
                   <td>{formatPence(order.amount_pence, order.currency)}</td>
                   <td>
-                    <select className="admin-inline-select" aria-label={`Payment status for ${order.order_reference}`} value={order.payment_status} disabled={update.isPending} onChange={(event) => { if (isPaymentStatus(event.target.value)) update.mutate({ id: order.id, changes: { payment_status: event.target.value } }); }}>
-                      {paymentStatuses.map((status) => <option key={status} value={status}>{paymentLabels[status]}</option>)}
+                    <select className="admin-inline-select" aria-label={`Payment status for ${order.order_reference}`} value={order.payment_status} disabled={update.isPending || (order.payment_status as string) === 'waived_test'} onChange={(event) => { if (isPaymentStatus(event.target.value)) update.mutate({ id: order.id, changes: { payment_status: event.target.value } }); }}>
+                      {((order.payment_status as string) === 'waived_test' ? paymentStatuses : editablePaymentStatuses).map((status) => <option key={status} value={status}>{paymentLabels[status]}</option>)}
                     </select>
                   </td>
                   <td>{order.stripe_payment_reference ?? '—'}</td>
