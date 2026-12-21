@@ -54,7 +54,19 @@ export function createEngineDeps(): EngineDeps {
     async listChanges(after, take) {
       // Both cursor arguments are nullable in the database; the generated argument types are not.
       const { data, error } = await supabaseAdmin.rpc('engine_order_changes', { p_after_changed_at: (after?.changed_at ?? null) as string, p_after_order_id: (after?.order_id ?? null) as string, p_limit: take });
-      return rpcList(data, error, 'order changes') as ChangeRow[];
+      const rows = rpcList(data, error, 'order changes') as ChangeRow[];
+      // Orders with a paid storage extension: attach the database's own link expiry (download_link_expiry, the
+      // rule the daily cleanup uses) for the newest sent delivery, so the engine never adds months itself.
+      for (const row of rows) {
+        const events = Array.isArray(row['retention_events']) ? (row['retention_events'] as { kind?: unknown }[]) : [];
+        if (!events.some((e) => e.kind === 'storage_extension')) continue;
+        const { data: sent } = await supabaseAdmin.from('order_deliveries').select('dispatched_at').eq('order_id', row.order_id).not('dispatched_at', 'is', null).order('dispatched_at', { ascending: false }).limit(1).maybeSingle();
+        if (!sent?.dispatched_at) continue;
+        const { data: expiry, error: expiryError } = await supabaseAdmin.rpc('download_link_expiry' as never, { p_order_id: row.order_id, p_dispatched_at: sent.dispatched_at } as never);
+        if (expiryError) throw new Error(`link expiry lookup failed: ${(expiryError as { code?: string }).code ?? 'unknown'}`);
+        if (typeof expiry === 'string') row['authoritative_link_expiry'] = expiry;
+      }
+      return rows;
     },
     async stageDelivery(input) {
       const { data, error } = await supabaseAdmin.rpc('engine_stage_delivery', { p_order_id: input.orderId, p_order_reference: input.orderReference, p_recipient_email: input.recipientEmail, p_delivery_version: input.deliveryVersion, p_photo_count: input.photoCount, p_manifest_checksum: input.manifestChecksum, p_qc: input.qc as Json });

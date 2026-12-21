@@ -1,3 +1,4 @@
+import { engineAiConsent } from '@/lib/ai-objection';
 import { deriveRetentionFacts, parseDeliveryFacts, parseRetentionEvents } from '@/lib/order-retention';
 import { engineTermsAcceptance } from '@/lib/terms-acceptance';
 import { isTestOrder } from '@/lib/test-orders';
@@ -7,7 +8,7 @@ import { isTestOrder } from '@/lib/test-orders';
  * raw inputs (event history, delivery statuses, acceptance columns, download page opens); this function
  * derives the facts the engine reads and removes everything else, so the feed never carries internal data.
  */
-const RAW_KEYS = ['retention_events', 'delivery_facts', 'acceptance_order_type', 'acceptance_customer_id', 'terms_version', 'privacy_version', 'dps_version', 'terms_accepted_at', 'download_page_opens'];
+const RAW_KEYS = ['ai_objections', 'authoritative_link_expiry', 'retention_events', 'delivery_facts', 'acceptance_order_type', 'acceptance_customer_id', 'terms_version', 'privacy_version', 'dps_version', 'terms_accepted_at', 'download_page_opens'];
 
 export type DownloadPageOpen = { version: number; first_opened_at: string };
 
@@ -15,9 +16,16 @@ export function toEngineOrder(row: Record<string, unknown>): Record<string, unkn
   const facts = deriveRetentionFacts(parseRetentionEvents(row['retention_events']), parseDeliveryFacts(row['delivery_facts']));
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(row)) if (!RAW_KEYS.includes(key)) out[key] = value;
+  // storage_extended_until is the database's authoritative expiry (90 days after the newest sent delivery plus every
+  // extension whose latest status is paid), never a figure computed here or on the Mac. With no paid extension, or
+  // before anything is sent, it is null and the engine keeps its normal rules.
+  const authoritative = typeof row['authoritative_link_expiry'] === 'string' && Number.isFinite(Date.parse(row['authoritative_link_expiry'] as string)) ? new Date(row['authoritative_link_expiry'] as string).toISOString() : null;
   return {
     ...out,
     ...facts,
+    storage_extended_until: facts.storage_extended_until && authoritative ? authoritative : null,
+    // The customer's objection control, in the engine's existing ai_processing_consent contract (null = never used).
+    ai_processing_consent: engineAiConsent(row['ai_objections']),
     owner_test_order: isTestOrder({ payment_status: String(row['payment_status'] ?? ''), stripe_payment_reference: (row['stripe_payment_reference'] as string | null) ?? null }),
     terms_acceptance: engineTermsAcceptance(row),
     // The tracked download page was opened. This is NOT a completed download and the engine must not treat it as

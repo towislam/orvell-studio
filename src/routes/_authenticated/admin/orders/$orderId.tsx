@@ -10,6 +10,7 @@ import { AdminError, AdminHeading, AdminNotFound, ConfirmDelete, formatDate, Pay
 import { DeliveryReview } from '@/components/delivery-review';
 import { UploadInvitationPanel } from '@/components/upload-invitation-panel';
 import { OrderRetentionPanel } from '@/components/order-retention-panel';
+import { AiObjectionControl } from '@/components/ai-objection-control';
 import { TermsAcceptancePanel } from '@/components/terms-acceptance-panel';
 import { supabase } from '@/integrations/supabase/client';
 import type { TablesUpdate } from '@/integrations/supabase/types';
@@ -44,6 +45,7 @@ function OrderDetail() {
           <DeliveryReview orderId={order.id} />
           <UploadInvitationPanel order={order} />
           <OrderRetentionPanel orderId={order.id} />
+          <AiObjectionControl orderId={order.id} />
           <TermsAcceptancePanel orderId={order.id} />
           <OrderSummary order={order} />
           <OrderEmails order={order} />
