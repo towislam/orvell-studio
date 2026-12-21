@@ -16,10 +16,11 @@ export const downloadLinkCleanup = createWorkflow({
       title: 'Erase expired download links',
       description: `Erases the encrypted download link of deliveries sent more than 90 days ago.
 - Only the stored link is erased. Orders, deliveries, customers, payments and the retention history stay as they are.
-- A link is judged only by the date its own delivery was sent; a delivery that was never sent is left alone.
+- A link is due only once its own delivery was sent more than 90 days ago; a delivery that was never sent is left alone.
+- A link is kept while its order has an open dispute, an active retention hold, an unfinished refund, an unresolved correction or rejection, or a delivery email that never went out.
 - Each erased link adds one internal note to its order.
 - A link that is already erased is skipped, so running again changes nothing.
-- Works through at most 1,000 links in one run, 200 at a time, oldest first; any left over wait for the next day.
+- Erases at most 1,000 links a day, 200 at a time, oldest first. The day's total is kept in the database, so a retry continues the same count and never starts a new one.
 - If the database cannot be reached, tries again up to 3 times, then leaves the work for the next day.`,
     },
   });

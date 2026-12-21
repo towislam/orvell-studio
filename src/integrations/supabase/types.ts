@@ -121,6 +121,34 @@ export type Database = {
           },
         ]
       }
+      download_link_cleanup_runs: {
+        Row: {
+          batches: number
+          erased: number
+          last_batch_at: string | null
+          protected_seen: number
+          run_day: string
+          started_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          batches?: number
+          erased?: number
+          last_batch_at?: string | null
+          protected_seen?: number
+          run_day: string
+          started_at?: string
+        }
+        Update: {
+          batches?: number
+          erased?: number
+          last_batch_at?: string | null
+          protected_seen?: number
+          run_day?: string
+          started_at?: string
+        }
+        Relationships: []
+      }
       engine_idempotency_keys: {
         Row: {
           created_at: string
@@ -926,6 +954,10 @@ export type Database = {
           p_photograph_count: number
           p_session_id: string
         }
+        Returns: string
+      }
+      download_link_protection: {
+        Args: { p_delivery_id: string; p_order_id: string }
         Returns: string
       }
       engine_claim_nonce: { Args: { p_nonce: string }; Returns: boolean }

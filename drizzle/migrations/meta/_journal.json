@@ -148,6 +148,13 @@
       "when": 1797862522899,
       "tag": "0020_erase_expired_download_links",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797863667620,
+      "tag": "0021_download_link_cleanup_daily_limit_and_protection",
+      "breakpoints": true
     }
   ]
 }
