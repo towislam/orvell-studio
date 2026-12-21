@@ -17,6 +17,8 @@ export const downloadLinkCleanup = createWorkflow({
       description: `Erases the encrypted download link of deliveries sent more than 90 days ago.
 - Only the stored link is erased. Orders, deliveries, customers, payments and the retention history stay as they are.
 - A link is due only once its own delivery was sent more than 90 days ago; a delivery that was never sent is left alone.
+- A successfully paid storage extension moves that date later by the months bought; a failed, cancelled or refunded extension adds nothing.
+- A cancelled order keeps the same date: cancelling neither protects a link nor shortens a paid period.
 - A link is kept while its order has an open dispute, an active retention hold, an unfinished refund, an unresolved correction or rejection, or a delivery email that never went out.
 - Each erased link adds one internal note to its order.
 - A link that is already erased is skipped, so running again changes nothing.

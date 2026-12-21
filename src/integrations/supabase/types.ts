@@ -450,7 +450,9 @@ export type Database = {
           note: string | null
           occurred_at: string
           order_id: string
+          original_expiry_at: string | null
           ref: string
+          revised_expiry_at: string | null
           source: string
           status: string | null
         }
@@ -468,7 +470,9 @@ export type Database = {
           note?: string | null
           occurred_at: string
           order_id: string
+          original_expiry_at?: string | null
           ref: string
+          revised_expiry_at?: string | null
           source: string
           status?: string | null
         }
@@ -485,7 +489,9 @@ export type Database = {
           note?: string | null
           occurred_at?: string
           order_id?: string
+          original_expiry_at?: string | null
           ref?: string
+          revised_expiry_at?: string | null
           source?: string
           status?: string | null
         }
@@ -956,6 +962,10 @@ export type Database = {
         }
         Returns: string
       }
+      download_link_expiry: {
+        Args: { p_dispatched_at: string; p_order_id: string }
+        Returns: string
+      }
       download_link_protection: {
         Args: { p_delivery_id: string; p_order_id: string }
         Returns: string
@@ -1051,6 +1061,7 @@ export type Database = {
         Args: { p_photographer_id: string }
         Returns: string
       }
+      paid_storage_months: { Args: { p_order_id: string }; Returns: number }
       record_admin_retention_event: {
         Args: {
           p_admin_id: string
@@ -1073,6 +1084,16 @@ export type Database = {
           p_occurred_at: string
           p_order_reference: string
           p_session_id: string
+          p_stripe_event_id: string
+        }
+        Returns: string
+      }
+      record_storage_extension_outcome: {
+        Args: {
+          p_livemode: boolean
+          p_occurred_at: string
+          p_session_id: string
+          p_status: string
           p_stripe_event_id: string
         }
         Returns: string

@@ -155,6 +155,13 @@
       "when": 1797863667620,
       "tag": "0021_download_link_cleanup_daily_limit_and_protection",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797863931864,
+      "tag": "0022_download_link_paid_storage_extensions",
+      "breakpoints": true
     }
   ]
 }

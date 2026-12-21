@@ -29,14 +29,17 @@ beforeAll(async () => {
   db = postgres({ host: directory, port: 55441, username: 'local_test', database: 'postgres', max: 1, ssl: false, onnotice: () => {} });
   await db.unsafe(`
     CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
-    CREATE TABLE orders (id uuid PRIMARY KEY, order_reference text);
+    CREATE TABLE photographers (id uuid PRIMARY KEY, email text NOT NULL);
+    CREATE TABLE orders (id uuid PRIMARY KEY, order_reference text, photographer_id uuid REFERENCES photographers(id), updated_at timestamptz NOT NULL DEFAULT now());
+    CREATE TABLE stripe_payment_exceptions (stripe_session_id text PRIMARY KEY, status text NOT NULL, order_id uuid, resolved_at timestamptz);
     CREATE TABLE order_deliveries (id uuid PRIMARY KEY, order_id uuid NOT NULL REFERENCES orders(id), delivery_version text, status text, dispatched_at timestamptz, staged_at timestamptz NOT NULL DEFAULT now(), download_link_received_at timestamptz, download_email_sent_at timestamptz);
     CREATE TABLE delivery_download_links (delivery_id uuid PRIMARY KEY REFERENCES order_deliveries(id), link_id text, url_ciphertext text, url_fingerprint text, erased_at timestamptz);
     CREATE TABLE order_internal_notes (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), order_id uuid NOT NULL, author_id uuid, note text NOT NULL);
-    CREATE TABLE order_retention_events (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), order_id uuid NOT NULL REFERENCES orders(id), kind text NOT NULL, ref text NOT NULL, status text, occurred_at timestamptz NOT NULL, event_id text NOT NULL UNIQUE DEFAULT gen_random_uuid()::text, created_at timestamptz NOT NULL DEFAULT now());
+    CREATE TABLE order_retention_events (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), order_id uuid NOT NULL REFERENCES orders(id), kind text NOT NULL, ref text NOT NULL, status text, occurred_at timestamptz NOT NULL, event_id text NOT NULL UNIQUE DEFAULT gen_random_uuid()::text, source text, livemode boolean, months integer, amount_pence integer, created_at timestamptz NOT NULL DEFAULT now());
   `);
   await db.unsafe(readFileSync('drizzle/migrations/0020_erase_expired_download_links.sql', 'utf8'));
   await db.unsafe(readFileSync('drizzle/migrations/0021_download_link_cleanup_daily_limit_and_protection.sql', 'utf8'));
+  await db.unsafe(readFileSync('drizzle/migrations/0022_download_link_paid_storage_extensions.sql', 'utf8'));
 }, 20000);
 
 afterAll(async () => {
@@ -70,7 +73,7 @@ const backlog = (total: number) => db.unsafe(`
 const batch = async () => parseCleanupBatch(await answer());
 
 beforeEach(async () => {
-  await db.unsafe('TRUNCATE download_link_cleanup_runs, order_retention_events, order_internal_notes, delivery_download_links, order_deliveries, orders');
+  await db.unsafe('TRUNCATE download_link_cleanup_runs, stripe_payment_exceptions, order_retention_events, order_internal_notes, delivery_download_links, order_deliveries, orders, photographers');
 });
 
 describe('90-day download link cleanup', () => {
@@ -268,6 +271,119 @@ describe('90-day download link cleanup', () => {
       await fact(1, 'dispute', 'dp_1', 'won', 5);
       expect(await answer()).toMatchObject({ erased: 0, remaining: 0, protected: 0 });
       expect(await sealed()).toEqual(['link-1']);
+    });
+  });
+
+  describe('paid storage extensions and cancelled orders', () => {
+    const PHOTOGRAPHER = '00000000-0000-4000-8000-000000000777';
+    /** Gives test order n a customer, so a storage extension can be recorded against it. */
+    const customer = async (n: number) => {
+      await db`INSERT INTO photographers VALUES (${PHOTOGRAPHER}, 'Owner@Example.com') ON CONFLICT DO NOTHING`;
+      await db`UPDATE orders SET photographer_id = ${PHOTOGRAPHER} WHERE id = ${orderId(n)}`;
+    };
+    const extend = async (n: number, session: string, months: number, email = 'owner@example.com') =>
+      (await db`SELECT record_storage_extension(${`ORV-TEST-${n}`}, ${email}, ${session}, ${`evt_${session}`}, false, ${months}, 1500, now() - interval '10 minutes') AS r`)[0]!['r'] as string;
+    const outcome = async (session: string, status: string) =>
+      (await db`SELECT record_storage_extension_outcome(${session}, ${`evt_${session}_${status}`}, false, ${status}, now()) AS r`)[0]!['r'] as string;
+    const expiry = async (n: number) => ((await db`SELECT download_link_expiry(order_id, dispatched_at) AS e FROM order_deliveries WHERE id = ${id(n)}`)[0]!['e'] as Date).getTime();
+    const sentAt = async (n: number) => (await db`SELECT dispatched_at + interval '90 days' AS e, dispatched_at + interval '90 days' + interval '3 months' AS e3 FROM order_deliveries WHERE id = ${id(n)}`)[0]!;
+
+    it('keeps the link for the purchased period, and records the payment status and both expiry dates', async () => {
+      await delivery(1, 'dispatched', 100);
+      await customer(1);
+      expect(await extend(1, 'cs_1', 3)).toBe('recorded');
+      expect(await extend(1, 'cs_1', 3)).toBe('duplicate');
+      const dates = await sentAt(1);
+      expect(await expiry(1)).toBe((dates['e3'] as Date).getTime());
+      const recorded = (await db`SELECT status, months, amount_pence, original_expiry_at, revised_expiry_at FROM order_retention_events WHERE kind = 'storage_extension'`);
+      expect(recorded).toHaveLength(1);
+      expect(recorded[0]).toMatchObject({ status: 'paid', months: 3, amount_pence: 1500 });
+      expect((recorded[0]?.['original_expiry_at'] as Date).getTime()).toBe((dates['e'] as Date).getTime());
+      expect((recorded[0]?.['revised_expiry_at'] as Date).getTime()).toBe((dates['e3'] as Date).getTime());
+      expect(await answer()).toMatchObject({ erased: 0, remaining: 0, protected: 1 });
+      expect(await sealed()).toEqual(['link-1']);
+    });
+
+    it('erases the link once the paid period has also run out', async () => {
+      await delivery(1, 'dispatched', 200);
+      await customer(1);
+      await extend(1, 'cs_1', 3);
+      expect(await answer()).toMatchObject({ erased: 1, protected: 0 });
+    });
+
+    it('adds up several paid extensions', async () => {
+      await delivery(1, 'dispatched', 200);
+      await customer(1);
+      await extend(1, 'cs_1', 3);
+      await extend(1, 'cs_2', 3);
+      const second = await db`SELECT original_expiry_at, revised_expiry_at FROM order_retention_events WHERE ref = 'cs_2'`;
+      expect((second[0]?.['original_expiry_at'] as Date).getTime()).toBe(((await sentAt(1))['e3'] as Date).getTime());
+      expect((second[0]?.['revised_expiry_at'] as Date).getTime()).toBe(await expiry(1));
+      expect(await answer()).toMatchObject({ erased: 0, protected: 1 });
+    });
+
+    it.each(['refunded', 'failed', 'canceled'])('gives no extra storage for a %s extension', async (status) => {
+      await delivery(1, 'dispatched', 100);
+      await customer(1);
+      await extend(1, 'cs_1', 3);
+      expect(await outcome('cs_1', status)).toBe('recorded');
+      expect(await outcome('cs_1', status)).toBe('duplicate');
+      const dates = await sentAt(1);
+      expect(await expiry(1)).toBe((dates['e'] as Date).getTime());
+      const reversal = await db`SELECT original_expiry_at, revised_expiry_at FROM order_retention_events WHERE status = ${status}`;
+      expect((reversal[0]?.['original_expiry_at'] as Date).getTime()).toBe((dates['e3'] as Date).getTime());
+      expect((reversal[0]?.['revised_expiry_at'] as Date).getTime()).toBe((dates['e'] as Date).getTime());
+      expect((await db`SELECT count(*)::int AS n FROM order_retention_events`)[0]?.['n']).toBe(2);
+      expect(await answer()).toMatchObject({ erased: 1, protected: 0 });
+    });
+
+    it('refuses an extension for the wrong customer or an unknown outcome, and grants nothing', async () => {
+      await delivery(1, 'dispatched', 100);
+      await customer(1);
+      expect(await extend(1, 'cs_1', 3, 'someone@else.com')).toBe('email_mismatch');
+      expect(await outcome('cs_missing', 'refunded')).toBe('extension_not_found');
+      await expect(outcome('cs_1', 'paid')).rejects.toThrow(/unknown storage extension outcome/);
+      expect(await answer()).toMatchObject({ erased: 1, protected: 0 });
+    });
+
+    it('cancelled after delivery: the link keeps its ordinary expiry, with no indefinite hold', async () => {
+      await delivery(1, 'dispatched', 120);
+      await delivery(2, 'dispatched', 60);
+      await fact(1, 'cancelled', 'cancelled', null, 30);
+      await fact(2, 'cancelled', 'cancelled', null, 30);
+      expect(await answer()).toMatchObject({ erased: 1, remaining: 0, protected: 0 });
+      expect(await sealed()).toEqual(['link-2']);
+    });
+
+    it('cancelled before delivery: there is no sent delivery, so nothing is erased or touched', async () => {
+      await delivery(1, 'approved', null, null);
+      await fact(1, 'cancelled', 'cancelled', null, 30);
+      expect(await answer()).toMatchObject({ erased: 0, remaining: 0, protected: 0 });
+      expect((await db`SELECT erased_at FROM delivery_download_links`)[0]?.['erased_at']).toBeNull();
+    });
+
+    it('a cancellation does not shorten a paid storage period', async () => {
+      await delivery(1, 'dispatched', 100);
+      await customer(1);
+      await extend(1, 'cs_1', 3);
+      await fact(1, 'cancelled', 'cancelled', null, 1);
+      expect(await answer()).toMatchObject({ erased: 0, protected: 1 });
+      expect(await expiry(1)).toBe(((await sentAt(1))['e3'] as Date).getTime());
+    });
+
+    it('a cancelled order is still protected by an open dispute, a hold or an unfinished refund', async () => {
+      await delivery(1, 'dispatched', 120);
+      await delivery(2, 'dispatched', 120);
+      await delivery(3, 'dispatched', 120);
+      for (const n of [1, 2, 3]) await fact(n, 'cancelled', 'cancelled', null, 90);
+      await fact(1, 'dispute', 'dp_1', 'under_review', 60);
+      await fact(2, 'hold_placed', 'hold_placed', null, 60);
+      await fact(3, 'refund', 're_3', 'pending', 60);
+      expect(await answer()).toMatchObject({ erased: 0, protected: 3 });
+      await fact(1, 'dispute', 'dp_1', 'lost', 1);
+      await fact(2, 'hold_released', 'hold_released', null, 1);
+      await fact(3, 'refund', 're_3', 'succeeded', 1);
+      expect(await answer()).toMatchObject({ erased: 3, protected: 0 });
     });
   });
 });
