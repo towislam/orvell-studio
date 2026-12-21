@@ -271,6 +271,45 @@ export type Database = {
           },
         ]
       }
+      order_ai_objections: {
+        Row: {
+          actor_id: string
+          id: string
+          objected: boolean
+          order_id: string
+          policy_version: string
+          recorded_at: string
+          source: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          id?: string
+          objected: boolean
+          order_id: string
+          policy_version: string
+          recorded_at?: string
+          source: string
+        }
+        Update: {
+          actor_id?: string
+          id?: string
+          objected?: boolean
+          order_id?: string
+          policy_version?: string
+          recorded_at?: string
+          source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_ai_objections_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       order_deliveries: {
         Row: {
           approval_expires_at: string | null
@@ -1068,6 +1107,15 @@ export type Database = {
           p_kind: string
           p_note: string
           p_order_id: string
+        }
+        Returns: string
+      }
+      record_ai_objection: {
+        Args: {
+          p_actor_id: string
+          p_objected: boolean
+          p_order_id: string
+          p_policy_version: string
         }
         Returns: string
       }
