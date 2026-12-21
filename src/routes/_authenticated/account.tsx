@@ -3,6 +3,7 @@ import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { formatDate, PaymentBadge, WorkflowBadge, WorkflowSteps } from '@/components/admin-ui';
 import { PageHeading } from '@/components/studio-layout';
+import { AiObjectionControl } from '@/components/ai-objection-control';
 import { supabase } from '@/integrations/supabase/client';
 import { accountQuery, type AccountOrder } from '@/lib/account-queries';
 import { formatPence } from '@/lib/order-workflow';
@@ -75,6 +76,7 @@ function OrderCard({ order }: { order: AccountOrder }) {
         <div><dt>Files received</dt><dd>{formatDate(order.upload_received_at)}</dd></div>
         <div><dt>Delivered</dt><dd>{formatDate(order.delivered_at)}</dd></div>
       </dl>
+      <AiObjectionControl orderId={order.id} />
       {order.workflow_status === 'awaiting_file_upload' && (
         <p className="admin-gap">
           {order.masv_upload_link?.startsWith('https://')

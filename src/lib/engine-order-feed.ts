@@ -1,3 +1,4 @@
+import { engineAiConsent } from '@/lib/ai-objection';
 import { deriveRetentionFacts, parseDeliveryFacts, parseRetentionEvents } from '@/lib/order-retention';
 import { engineTermsAcceptance } from '@/lib/terms-acceptance';
 import { isTestOrder } from '@/lib/test-orders';
@@ -7,7 +8,7 @@ import { isTestOrder } from '@/lib/test-orders';
  * raw inputs (event history, delivery statuses, acceptance columns, download page opens); this function
  * derives the facts the engine reads and removes everything else, so the feed never carries internal data.
  */
-const RAW_KEYS = ['authoritative_link_expiry', 'retention_events', 'delivery_facts', 'acceptance_order_type', 'acceptance_customer_id', 'terms_version', 'privacy_version', 'dps_version', 'terms_accepted_at', 'download_page_opens'];
+const RAW_KEYS = ['ai_objections', 'authoritative_link_expiry', 'retention_events', 'delivery_facts', 'acceptance_order_type', 'acceptance_customer_id', 'terms_version', 'privacy_version', 'dps_version', 'terms_accepted_at', 'download_page_opens'];
 
 export type DownloadPageOpen = { version: number; first_opened_at: string };
 
@@ -23,6 +24,8 @@ export function toEngineOrder(row: Record<string, unknown>): Record<string, unkn
     ...out,
     ...facts,
     storage_extended_until: facts.storage_extended_until && authoritative ? authoritative : null,
+    // The customer's objection control, in the engine's existing ai_processing_consent contract (null = never used).
+    ai_processing_consent: engineAiConsent(row['ai_objections']),
     owner_test_order: isTestOrder({ payment_status: String(row['payment_status'] ?? ''), stripe_payment_reference: (row['stripe_payment_reference'] as string | null) ?? null }),
     terms_acceptance: engineTermsAcceptance(row),
     // The tracked download page was opened. This is NOT a completed download and the engine must not treat it as

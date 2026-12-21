@@ -67,6 +67,14 @@ describe('engine feed', () => {
     expect(toEngineOrder({ ...row, authoritative_link_expiry: '2027-06-01T10:00:00Z' })).not.toHaveProperty('authoritative_link_expiry');
   });
 
+  it('sends the newest AI objection as ai_processing_consent, and null when never used', () => {
+    const rows = [{ objected: true, recorded_at: '2027-01-02T10:00:00Z', policy_version: 'privacy-2026-12-13' }, { objected: false, recorded_at: '2027-01-01T10:00:00Z', policy_version: 'privacy-2026-12-13' }];
+    expect(toEngineOrder({ ...row, ai_objections: rows })['ai_processing_consent']).toEqual({ status: 'declined', recorded_at: '2027-01-02T10:00:00.000Z', policy_version: 'privacy-2026-12-13' });
+    expect(toEngineOrder({ ...row, ai_objections: [{ ...rows[0], recorded_at: '2027-01-03T10:00:00Z', objected: false }, rows[0]] })['ai_processing_consent']).toMatchObject({ status: 'granted' });
+    expect(toEngineOrder({ ...row, ai_objections: [{ objected: 'yes' }] })['ai_processing_consent']).toBeNull();
+    expect(toEngineOrder(row)).not.toHaveProperty('ai_objections');
+  });
+
   it('sends null rather than a partial acceptance', () => {
     expect(engineTermsAcceptance({ ...row, terms_accepted_at: null })).toBeNull();
     expect(engineTermsAcceptance({ ...row, acceptance_order_type: 'photographer' })).toBeNull();
