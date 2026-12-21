@@ -28,7 +28,9 @@ function createProcessDeps(): ProcessDeps {
         return null;
       }
       if (!/^cs_(live|test)_[A-Za-z0-9]+$/.test(sessionId)) return null;
-      return stripeGet(`checkout/sessions/${sessionId}`, key, 'checkout session');
+      // total_details.breakdown names the coupon of each applied discount in every Stripe API version (the session's
+      // own `discounts` field exists only from 2025-01-27); the webhook needs it to recognise an approved owner discount.
+      return stripeGet(`checkout/sessions/${sessionId}?expand%5B%5D=total_details.breakdown`, key, 'checkout session');
     },
     async livePaymentLinkUrl(paymentLinkId) {
       const key = process.env['STRIPE_SECRET_KEY'];
