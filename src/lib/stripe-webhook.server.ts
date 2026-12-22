@@ -1,6 +1,7 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { alertOwner, ensurePhotographerAccount } from '@/lib/notifications.server';
 import { sendOrderEmailsFor } from '@/lib/order-emails.server';
+import { invitationHeld } from '@/lib/photographer-orders';
 import { issueInvitationForOrder } from '@/lib/upload-invitations.server';
 import { processCheckoutSession, safeErrorText, type ProcessDeps, type WebhookDeps } from '@/lib/stripe-webhook';
 import type { OrderEventDeps } from '@/lib/stripe-order-events';
@@ -75,9 +76,14 @@ function createProcessDeps(): ProcessDeps {
       if (data === 'recorded' || data === 'duplicate' || data === 'order_not_found' || data === 'email_mismatch') return data;
       throw new Error('storage extension: unexpected answer');
     },
-    async onOrderCreated(orderId) {
+    async onOrderCreated(orderId, orderType) {
       await sendOrderEmailsFor(orderId, ['confirmation', 'admin'], 'order_created');
       await ensurePhotographerAccount(orderId);
+      if (invitationHeld(orderType)) {
+        console.info('[upload-invitations]', JSON.stringify({ order: orderId, reason: 'order_created', outcome: 'photographer_orders_paused' }));
+        await alertOwner(`photographer-paused-${orderId}`, 'A photographer paid while photographer orders are paused', 'The order was saved, but no upload link was sent. Contact the customer and either refund the payment or agree to wait. Do not issue an upload invitation until photographer orders are open again.', `/admin/orders/${orderId}`, 'Open the order');
+        return;
+      }
       await issueInvitationForOrder(orderId, 'order_created', null);
     },
     async recordPaidException(exception) {

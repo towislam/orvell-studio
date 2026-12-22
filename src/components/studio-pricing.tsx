@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { ArrowUpRight, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { photographerOrdersOpen } from '@/lib/photographer-orders';
 import { packages, packageInclusions, pricePerPhotographPence } from '@/lib/pricing-catalog';
 
 export function StudioPricing() {
@@ -9,6 +10,7 @@ export function StudioPricing() {
       <div><p className="eyebrow text-olive mb-4">Wedding post-production packages</p><h2 id="pricing-heading" className="section-heading">Your gallery.<br/><em>Beautifully finished.</em></h2></div>
       <p className="section-copy pricing-intro">One considered process. One clear flat rate.<br/><span className="text-foreground">£{(pricePerPhotographPence / 100).toFixed(2)} per final edited photograph.</span></p>
     </div>
+    {!photographerOrdersOpen && <p className="section-copy mb-8" role="note"><span className="text-foreground">Professional photographers:</span> new photographer orders are temporarily paused. Please <Link to="/contact" className="text-link">contact us</Link> instead of ordering. Direct customers can order as usual.</p>}
     <div className="pricing-grid">
       {packages.map(item => <article key={item.name} aria-label={`${item.name} package`} className={`pricing-card${item.recommended ? ' pricing-card-recommended' : ''}`}>
         <div className="pricing-recommendation">{item.recommended && <span>Recommended</span>}</div>
