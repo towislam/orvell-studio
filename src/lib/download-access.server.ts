@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
+import { downloadLinkExpiry } from '@/lib/download-expiry.server';
 import { hashAccessToken, isMasvDownloadUrl, openDownloadUrl } from '@/lib/download-link';
 import type { DownloadAccessDeps } from '@/lib/download-access';
 import { eraseDownloadLink } from '@/lib/notifications.server';
@@ -10,10 +11,12 @@ export function createDownloadAccessDeps(): DownloadAccessDeps {
   return {
     hashToken: hashAccessToken,
     async findLink(tokenHash) {
-      const { data, error } = await untypedFrom(supabaseAdmin, 'delivery_download_links').select('delivery_id, url_ciphertext, delivery:order_deliveries!inner(status, dispatched_at)').eq('access_token_hash', tokenHash).maybeSingle();
+      const { data, error } = await untypedFrom(supabaseAdmin, 'delivery_download_links').select('delivery_id, url_ciphertext, delivery:order_deliveries!inner(order_id, status, dispatched_at)').eq('access_token_hash', tokenHash).maybeSingle();
       if (error) throw new Error(`download page lookup failed: ${error.code ?? 'unknown'}`);
-      const row = data as { delivery_id: string; url_ciphertext: string | null; delivery: { status: string; dispatched_at: string | null } } | null;
-      return row ? { deliveryId: row.delivery_id, status: row.delivery.status, dispatchedAt: row.delivery.dispatched_at, hasLink: Boolean(row.url_ciphertext) } : null;
+      const row = data as { delivery_id: string; url_ciphertext: string | null; delivery: { order_id: string; status: string; dispatched_at: string | null } } | null;
+      if (!row) return null;
+      const expiresAt = await downloadLinkExpiry(row.delivery.order_id, row.delivery.dispatched_at);
+      return { deliveryId: row.delivery_id, status: row.delivery.status, dispatchedAt: row.delivery.dispatched_at, hasLink: Boolean(row.url_ciphertext), expiresAt };
     },
     async recordOpen(deliveryId, at) {
       const { error } = await untypedRpc(supabaseAdmin, 'record_download_page_open', { p_delivery_id: deliveryId, p_at: at });

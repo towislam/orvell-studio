@@ -10,10 +10,29 @@
  */
 
 export const ACCESS_TOKEN = /^[A-Za-z0-9_-]{43}$/;
-/** How long after dispatch the page keeps the sealed MASV link. MASV's own link may expire earlier. */
-export const DOWNLOAD_PAGE_KEEP_DAYS = 90;
+/**
+ * How long after dispatch the page keeps the sealed MASV link when the database's own expiry is not available:
+ * 14 days, the studio's retention period. The database's expiry (download_link_expiry: the retention period after
+ * the delivery was sent, plus every paid storage extension) always wins when it is known. MASV's own link may
+ * expire earlier.
+ */
+export const DOWNLOAD_PAGE_KEEP_DAYS = 14;
 
-export type AccessLink = { deliveryId: string; status: string; dispatchedAt: string | null; hasLink: boolean };
+export type AccessLink = {
+  deliveryId: string;
+  status: string;
+  dispatchedAt: string | null;
+  hasLink: boolean;
+  /** The database's authoritative expiry for this delivery's link, including paid extensions; null if unknown. */
+  expiresAt?: string | null;
+};
+
+/** When the customer can no longer use the link: the database's expiry, or dispatch + 14 days. */
+export function linkAvailableUntil(link: Pick<AccessLink, 'dispatchedAt' | 'expiresAt'>): Date | null {
+  if (link.expiresAt && Number.isFinite(Date.parse(link.expiresAt))) return new Date(link.expiresAt);
+  if (!link.dispatchedAt || !Number.isFinite(Date.parse(link.dispatchedAt))) return null;
+  return new Date(Date.parse(link.dispatchedAt) + DOWNLOAD_PAGE_KEEP_DAYS * 86_400_000);
+}
 
 export type DownloadAccessDeps = {
   hashToken(token: string): Promise<string>;
@@ -59,6 +78,6 @@ export async function openDownloadAccess(token: string, deps: DownloadAccessDeps
 }
 
 function isPastKeepPeriod(link: AccessLink, now: Date): boolean {
-  if (!link.dispatchedAt) return false;
-  return now.getTime() - Date.parse(link.dispatchedAt) > DOWNLOAD_PAGE_KEEP_DAYS * 86_400_000;
+  const until = linkAvailableUntil(link);
+  return until !== null && now.getTime() > until.getTime();
 }

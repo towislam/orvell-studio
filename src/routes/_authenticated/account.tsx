@@ -75,6 +75,7 @@ function OrderCard({ order }: { order: AccountOrder }) {
         <div><dt>Ordered</dt><dd>{formatDate(order.created_at)}</dd></div>
         <div><dt>Files received</dt><dd>{formatDate(order.upload_received_at)}</dd></div>
         <div><dt>Delivered</dt><dd>{formatDate(order.delivered_at)}</dd></div>
+        {order.download_available_until && <div><dt>Download available until</dt><dd>{formatDate(order.download_available_until)}</dd></div>}
       </dl>
       <AiObjectionControl orderId={order.id} />
       {order.workflow_status === 'awaiting_file_upload' && (

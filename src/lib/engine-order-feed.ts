@@ -16,7 +16,7 @@ export function toEngineOrder(row: Record<string, unknown>): Record<string, unkn
   const facts = deriveRetentionFacts(parseRetentionEvents(row['retention_events']), parseDeliveryFacts(row['delivery_facts']));
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(row)) if (!RAW_KEYS.includes(key)) out[key] = value;
-  // storage_extended_until is the database's authoritative expiry (90 days after the newest sent delivery plus every
+  // storage_extended_until is the database's authoritative expiry (14 days after the newest sent delivery plus every
   // extension whose latest status is paid), never a figure computed here or on the Mac. With no paid extension, or
   // before anything is sent, it is null and the engine keeps its normal rules.
   const authoritative = typeof row['authoritative_link_expiry'] === 'string' && Number.isFinite(Date.parse(row['authoritative_link_expiry'] as string)) ? new Date(row['authoritative_link_expiry'] as string).toISOString() : null;

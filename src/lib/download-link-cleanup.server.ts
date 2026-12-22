@@ -1,7 +1,7 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { CLEANUP_BATCH_SIZE, cleanupCutoff, parseCleanupBatch, runCleanupBatches, type CleanupBatch } from '@/lib/download-link-cleanup';
 
-// Erases one batch of download links whose delivery was sent more than 90 days ago. The selection, the
+// Erases one batch of download links whose delivery was sent more than 14 days ago (plus any paid storage extension). The selection, the
 // erasure and the audit note happen together in the database, so a retry never repeats or half-does one.
 // Logs carry counts and an error code only: never a link, a ciphertext or a key.
 export async function eraseExpiredDownloadLinks(now = new Date()): Promise<CleanupBatch> {

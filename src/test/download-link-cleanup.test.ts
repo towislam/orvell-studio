@@ -77,8 +77,8 @@ beforeEach(async () => {
 });
 
 describe('90-day download link cleanup', () => {
-  it('puts the cutoff exactly 90 days before now', () => {
-    expect(cleanupCutoff(new Date('2027-04-01T00:00:00Z')).toISOString()).toBe('2027-01-01T00:00:00.000Z');
+  it('asks for links older than the 14-day retention period', () => {
+    expect(cleanupCutoff(new Date('2027-04-01T00:00:00Z')).toISOString()).toBe('2027-03-18T00:00:00.000Z');
   });
 
   it('treats an unexpected answer as a failure', () => {

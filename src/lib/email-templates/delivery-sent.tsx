@@ -9,9 +9,11 @@ export interface DeliverySentProps {
   photographs?: string
   /** The customer's own download address. The email is never sent without it. */
   downloadUrl?: string
+  /** The last day the download link works, already formatted (e.g. "5 February 2027"). Omitted when unknown. */
+  availableUntil?: string
 }
 
-const DeliverySent = ({ name, orderReference, photographs, downloadUrl }: DeliverySentProps) => (
+const DeliverySent = ({ name, orderReference, photographs, downloadUrl, availableUntil }: DeliverySentProps) => (
   <Html lang="en-GB" dir="ltr">
     <Head />
     <Preview>Your edited photographs{orderReference ? ` for ${orderReference}` : ''} are ready to download.</Preview>
@@ -30,6 +32,7 @@ const DeliverySent = ({ name, orderReference, photographs, downloadUrl }: Delive
           <>
             <Text style={{ ...p, margin: '26px 0 0' }}>Click the button below to securely download your photographs.</Text>
             <Text style={{ ...p, margin: '18px 0 8px' }}><Button href={downloadUrl} style={button}>Download Your Photographs</Button></Text>
+            {availableUntil ? <Text style={p}>This download link is available until <strong>{availableUntil}</strong>. Please download your photographs before then.</Text> : null}
           </>
         ) : null}
         <Rule />
