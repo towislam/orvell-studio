@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { packages, storageExtension } from '@/lib/pricing-catalog';
+import { orderTypeFromCustomFields, type OrderType } from '@/lib/terms-acceptance';
 import { orderEventTypes, processOrderEvent, storageExtensionOrderReference, type OrderEventDeps } from '@/lib/stripe-order-events';
 
 /**
@@ -148,8 +149,8 @@ export type ProcessDeps = {
   createOrder: (order: StripeOrderInput) => Promise<{ id: string } | null>;
   /** Makes a refused paid payment visible to administrators; one record per session. */
   recordPaidException: (exception: PaidException) => Promise<void>;
-  /** Runs once, after a new order has been saved (never for a duplicate). Its failure never affects the order or the answer to Stripe. */
-  onOrderCreated?: (orderId: string) => Promise<void>;
+  /** Runs once, after a new order has been saved (never for a duplicate), with the order type chosen at checkout. Its failure never affects the order or the answer to Stripe. */
+  onOrderCreated?: (orderId: string, orderType: OrderType | null) => Promise<void>;
   /** Runs once, after a new order has been saved, with the Checkout Session it came from (terms acceptance). Never throws into the order. */
   onOrderSession?: (orderId: string, session: CheckoutSessionFacts, ref: SessionRef) => Promise<void>;
   /** Records a paid storage extension against an existing order. Absent until the owner configures the product. */
@@ -278,7 +279,7 @@ export async function processCheckoutSession(ref: SessionRef, deps: ProcessDeps)
   }
   if (order && deps.onOrderCreated) {
     try {
-      await deps.onOrderCreated(order.id);
+      await deps.onOrderCreated(order.id, orderTypeFromCustomFields(session.custom_fields ?? []));
     } catch {
       // The order is saved; whatever follows it (order emails) can be retried by an administrator.
     }
