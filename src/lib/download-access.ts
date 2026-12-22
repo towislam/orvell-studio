@@ -41,6 +41,12 @@ export type DownloadAccessDeps = {
   recordOpen(deliveryId: string, at: string): Promise<void>;
   openLink(deliveryId: string): Promise<string | null>;
   eraseLink(deliveryId: string): Promise<void>;
+  /**
+   * Why the stored link must be kept (the database's download_link_protection: dispute, hold, open refund,
+   * unresolved correction, unsent email, storage extension), or null when it may be erased. When the answer
+   * cannot be had it must say so with a reason, never null: an unknown is kept.
+   */
+  linkProtection(deliveryId: string): Promise<string | null>;
 };
 
 export type AccessResult =
@@ -64,11 +70,11 @@ export async function openDownloadAccess(token: string, deps: DownloadAccessDeps
   const link = await deps.findLink(await deps.hashToken(token));
   if (!link) return { outcome: 'not_found' };
   if (link.status !== 'dispatched' && link.status !== 'downloaded') {
-    if (link.hasLink) await deps.eraseLink(link.deliveryId);
+    await eraseUnlessProtected(link, deps);
     return { outcome: 'unavailable', reason: 'superseded' };
   }
   if (isPastKeepPeriod(link, now)) {
-    if (link.hasLink) await deps.eraseLink(link.deliveryId);
+    await eraseUnlessProtected(link, deps);
     return { outcome: 'unavailable', reason: 'expired' };
   }
   const url = link.hasLink ? await deps.openLink(link.deliveryId) : null;
@@ -80,4 +86,14 @@ export async function openDownloadAccess(token: string, deps: DownloadAccessDeps
 function isPastKeepPeriod(link: AccessLink, now: Date): boolean {
   const until = linkAvailableUntil(link);
   return until !== null && now.getTime() > until.getTime();
+}
+
+/**
+ * The page never hands out a superseded or expired link, but it erases the stored one only when the same rules
+ * the daily cleanup uses allow it. A protected link stays sealed for the cleanup to erase once it is resolved.
+ */
+async function eraseUnlessProtected(link: AccessLink, deps: DownloadAccessDeps): Promise<void> {
+  if (!link.hasLink) return;
+  if ((await deps.linkProtection(link.deliveryId)) !== null) return;
+  await deps.eraseLink(link.deliveryId);
 }

@@ -34,5 +34,14 @@ export function createDownloadAccessDeps(): DownloadAccessDeps {
       }
     },
     eraseLink: eraseDownloadLink,
+    async linkProtection(deliveryId) {
+      // Any failure to get the answer keeps the link: only a clear "not protected" lets the page erase it.
+      const { data: delivery, error } = await supabaseAdmin.from('order_deliveries').select('order_id').eq('id', deliveryId).maybeSingle();
+      if (error || !delivery) return 'unknown';
+      const { data, error: protectionError } = await untypedRpc(supabaseAdmin, 'download_link_protection', { p_order_id: delivery.order_id, p_delivery_id: deliveryId });
+      if (protectionError) return 'unknown';
+      if (data === null) return null;
+      return typeof data === 'string' ? data : 'unknown';
+    },
   };
 }

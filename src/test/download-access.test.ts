@@ -8,7 +8,7 @@ const ID = '11111111-1111-4111-8111-111111111111';
 const MASV = 'https://dl.massive.io/download/secret-token-abc';
 const NOW = new Date('2027-02-10T10:00:00Z');
 
-async function world(link: Partial<AccessLink> = {}) {
+async function world(link: Partial<AccessLink> = {}, protection: string | null = null) {
   const token = await downloadAccessToken(SECRET, ID);
   const hash = await hashAccessToken(token);
   const w = { stored: true, opens: [] as string[], erased: 0, statusChanges: 0 };
@@ -19,6 +19,7 @@ async function world(link: Partial<AccessLink> = {}) {
     recordOpen: async (_id, at) => { w.opens.push(at); },
     openLink: async () => (w.stored ? MASV : null),
     eraseLink: async () => { w.stored = false; w.erased += 1; },
+    linkProtection: async () => protection,
   };
   return { token, w, deps };
 }
@@ -56,6 +57,36 @@ describe('tracked download page', () => {
     expect(await openDownloadAccess(old.token, old.deps, NOW)).toEqual({ outcome: 'unavailable', reason: 'expired' });
     expect(old.w.stored).toBe(false);
     expect(old.w.opens).toEqual([]);
+  });
+});
+
+describe('expired or superseded link opened while the order is protected', () => {
+  const EXPIRED = { dispatchedAt: '2026-10-01T10:00:00Z' };
+
+  it.each(['dispute', 'hold', 'refund', 'correction', 'delivery_issue', 'storage_extension', 'unknown'])('keeps the stored link of an expired delivery while protected by %s, and still refuses the download', async (reason) => {
+    const held = await world(EXPIRED, reason);
+    expect(await openDownloadAccess(held.token, held.deps, NOW)).toEqual({ outcome: 'unavailable', reason: 'expired' });
+    expect(held.w.erased).toBe(0);
+    expect(held.w.stored).toBe(true);
+    expect(held.w.opens).toEqual([]);
+  });
+
+  it('keeps the stored link of a superseded delivery while a correction is unresolved', async () => {
+    const held = await world({ status: 'superseded' }, 'correction');
+    expect(await openDownloadAccess(held.token, held.deps, NOW)).toEqual({ outcome: 'unavailable', reason: 'superseded' });
+    expect(held.w.erased).toBe(0);
+  });
+
+  it('erases the expired link once nothing protects it any more', async () => {
+    const free = await world(EXPIRED, null);
+    expect(await openDownloadAccess(free.token, free.deps, NOW)).toEqual({ outcome: 'unavailable', reason: 'expired' });
+    expect(free.w.erased).toBe(1);
+  });
+
+  it('never asks about protection for a link that is still valid', async () => {
+    const live = await world({}, 'dispute');
+    expect(await openDownloadAccess(live.token, live.deps, NOW)).toEqual({ outcome: 'redirect', url: MASV });
+    expect(live.w.stored).toBe(true);
   });
 });
 

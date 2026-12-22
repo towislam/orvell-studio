@@ -1,6 +1,8 @@
 # ORVELL Studio
 - [x] Launch (22 Dec 2026): final legal documents (terms r3, privacy r4, dps r3) published with the outside-AI gate closed; live pages, webhook and engine protection checked.
-- [ ] Stripe links: the website's key is read-only, so the owner must enter the version names, Order type question and checkbox wording on the five links (or grant Payment Links write). Until then orders record no versions.
+- [x] Stripe links (22 Dec 2026): all five existing links carry the three version names, the required Order type question and the checkbox wording; read back from Stripe, prices unchanged, no new links.
+- [ ] Expired download links (22 Dec 2026): the download page now keeps a stored link that is expired or superseded while a dispute, hold, open refund, unresolved correction or unsent email protects it (same database rule as the daily cleanup; unknown = keep). Tested; unpublished, waits on the owner's approval to publish.
+- [ ] Final full-system check (22 Dec 2026): live pages, phone menu, payment links, signed webhook and engine requests, data protection and a full order rehearsal in the database (undone) passed. Still never done for real: a live payment, a photographer sign-in, a MASV upload, a run with the Mac mini. Known gap not fixed: the website does not itself refuse a dispatch report after the 72-hour approval has lapsed.
 - [ ] Outside AI for customer photographs stays blocked until the owner signs the DPIA/LIA conditions (transfer assessment, engine evidence, lawful basis, adviser review).
 - [x] Final AI legal drafts: aligned authorisation, lawful-basis and provider-verification wording; all 32 legal-document/version tests passed. Kept unpublished.
 - [x] Build editorial design system and homepage.
