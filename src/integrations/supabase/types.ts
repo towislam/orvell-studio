@@ -149,6 +149,28 @@ export type Database = {
         }
         Relationships: []
       }
+      download_link_retention_policy: {
+        Row: {
+          fourteen_day_rule_from: string
+          id: boolean
+          legacy_days: number
+          retention_days: number
+        }
+        ComputedFields: never
+        Insert: {
+          fourteen_day_rule_from?: string
+          id?: boolean
+          legacy_days?: number
+          retention_days?: number
+        }
+        Update: {
+          fourteen_day_rule_from?: string
+          id?: boolean
+          legacy_days?: number
+          retention_days?: number
+        }
+        Relationships: []
+      }
       engine_idempotency_keys: {
         Row: {
           created_at: string
@@ -1000,6 +1022,14 @@ export type Database = {
           p_session_id: string
         }
         Returns: string
+      }
+      customer_download_expiry: {
+        Args: { p_order_id: string }
+        Returns: string
+      }
+      download_link_base_days: {
+        Args: { p_dispatched_at: string }
+        Returns: number
       }
       download_link_expiry: {
         Args: { p_dispatched_at: string; p_order_id: string }
