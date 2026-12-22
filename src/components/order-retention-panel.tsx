@@ -16,7 +16,7 @@ const kindLabels: Record<string, string> = {
   hold_released: 'Retention hold released',
 };
 
-const protectionLabels: Record<string, string> = { dispute: 'payment disputed', hold: 'retention hold', refund: 'refund under review', correction: 'correction requested', storage_extension: 'paid storage extension' };
+const protectionLabels: Record<string, string> = { dispute: 'payment disputed', hold: 'retention hold', refund: 'refund under review', correction: 'correction requested', storage_extension: 'paid storage extension', retention_period: 'within its retention period', delivery_issue: 'delivery email not sent yet' };
 
 /**
  * What the production engine is told about keeping this order's files, and the full history behind it.
