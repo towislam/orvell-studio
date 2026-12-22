@@ -1,6 +1,7 @@
 import { engineAiConsent } from '@/lib/ai-objection';
 import { deriveRetentionFacts, parseDeliveryFacts, parseRetentionEvents } from '@/lib/order-retention';
-import { engineTermsAcceptance } from '@/lib/terms-acceptance';
+import { authorisedAcceptance, externalAiAuthorisation } from '@/lib/external-ai-authorisation';
+import { engineTermsAcceptance, type OrderType } from '@/lib/terms-acceptance';
 import { isTestOrder } from '@/lib/test-orders';
 
 /**
@@ -12,7 +13,7 @@ const RAW_KEYS = ['ai_objections', 'authoritative_link_expiry', 'retention_event
 
 export type DownloadPageOpen = { version: number; first_opened_at: string };
 
-export function toEngineOrder(row: Record<string, unknown>): Record<string, unknown> {
+export function toEngineOrder(row: Record<string, unknown>, authorisation: Readonly<Record<OrderType, boolean>> = externalAiAuthorisation): Record<string, unknown> {
   const facts = deriveRetentionFacts(parseRetentionEvents(row['retention_events']), parseDeliveryFacts(row['delivery_facts']));
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(row)) if (!RAW_KEYS.includes(key)) out[key] = value;
@@ -27,7 +28,8 @@ export function toEngineOrder(row: Record<string, unknown>): Record<string, unkn
     // The customer's objection control, in the engine's existing ai_processing_consent contract (null = never used).
     ai_processing_consent: engineAiConsent(row['ai_objections']),
     owner_test_order: isTestOrder({ payment_status: String(row['payment_status'] ?? ''), stripe_payment_reference: (row['stripe_payment_reference'] as string | null) ?? null }),
-    terms_acceptance: engineTermsAcceptance(row),
+    // Null unless the acceptance is complete AND the owner has authorised outside AI for this order type.
+    terms_acceptance: authorisedAcceptance(engineTermsAcceptance(row), authorisation),
     // The tracked download page was opened. This is NOT a completed download and the engine must not treat it as
     // one: `download_confirmations` (verified completion) is never sent from page opens.
     download_page_opens: parseDownloadPageOpens(row['download_page_opens']),

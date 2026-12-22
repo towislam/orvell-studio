@@ -14,13 +14,15 @@ import { termsSections, termsUpdated } from '@/lib/terms-and-conditions';
  * Earlier labels, kept so they are never reused: terms-2026-12-13, privacy-2026-12-13 (first published),
  * terms-2026-12-22, privacy-2026-12-22 (proprietor identity; no AI wording).
  * Superseded draft labels: terms-2026-12-22-r2, privacy-2026-12-22-r2, dps-2026-12-22.
- * The next drafts clarify authorisation, lawful basis and unverified provider safeguards; these substantive
- * changes have new labels and do not rewrite any existing order's acceptance.
+ * terms-2026-12-22-r3 clarifies authorisation, lawful basis and provider preconditions and is unchanged since.
+ * Superseded before publication: privacy-2026-12-22-r3, dps-2026-12-22-r2 (they still said "not verified for
+ * this draft"). privacy-2026-12-22-r4 and dps-2026-12-22-r3 state Anthropic's published terms, its separate
+ * 30-day retention and the transfer precondition instead. No existing order's acceptance is rewritten.
  */
 export const legalVersions = {
   terms: { label: 'terms-2026-12-22-r3', effective: termsUpdated },
-  privacy: { label: 'privacy-2026-12-22-r3', effective: privacyUpdated },
-  dps: { label: 'dps-2026-12-22-r2', effective: dpsUpdated },
+  privacy: { label: 'privacy-2026-12-22-r4', effective: privacyUpdated },
+  dps: { label: 'dps-2026-12-22-r3', effective: dpsUpdated },
 };
 
 export type LegalDocumentKind = 'terms' | 'privacy' | 'dps';

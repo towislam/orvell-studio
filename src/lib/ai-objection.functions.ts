@@ -15,6 +15,23 @@ export const setAiObjection = createServerFn({ method: 'POST' })
     if (error) throw new Error('Could not record your choice. Please try again.');
     if (outcome === 'forbidden' || outcome === 'order_not_found') throw new Error('Forbidden');
     console.info('[ai-objection]', JSON.stringify({ order: data.orderId, objected: data.objected, outcome }));
+    if (outcome === 'recorded') {
+      // The owner is told about every change; a failed email never undoes the recorded choice.
+      try {
+        const { alertOwner } = await import('@/lib/notifications.server');
+        await alertOwner(
+          `ai-objection-${data.orderId}-${Date.now()}`,
+          data.objected ? 'A customer objected to AI-assisted processing' : 'A customer withdrew an AI-processing objection',
+          data.objected
+            ? 'The objection is recorded on the order and sent to the production engine, which must complete this order without outside AI. It does not reverse processing that has already taken place.'
+            : 'The withdrawal is recorded on the order. Withdrawing an objection does not, on its own, authorise AI-assisted processing.',
+          `/admin/orders/${data.orderId}`,
+          'Open the order',
+        );
+      } catch {
+        console.error('[ai-objection]', JSON.stringify({ order: data.orderId, alert: 'failed' }));
+      }
+    }
     return { outcome: String(outcome) };
   });
 

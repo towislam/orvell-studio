@@ -44,27 +44,32 @@ describe('Privacy Policy', () => {
     expect(text).toContain('You can object to AI-assisted processing of your order at any time before editing finishes');
     expect(text).toContain('Withdrawing an objection does not, on its own, authorise AI-assisted processing.');
     expect(text).toContain('Every gallery is checked and approved by the owner of ORVELL Studio before delivery.');
-    expect(text).toContain('whose AI services may involve processing outside the United Kingdom');
+    expect(text).toContain('Our Anthropic workspace is located in the United States');
   });
 
-  it('makes no claim about how Anthropic trains, stores or hosts', () => {
-    expect(text).not.toMatch(/train|zero data retention|SOC 2|ISO 27001|data cent|United States/i);
+  it('states only what Anthropic publishes and the owner confirmed, and claims no certification', () => {
+    expect(text).toContain("Anthropic's Commercial Terms of Service state that Anthropic may not train its models on content submitted through its commercial services.");
+    expect(text).toContain('are deleted from Anthropic\'s systems within 30 days, except where Anthropic keeps them for longer');
+    expect(text).toContain('we do not promise that Anthropic deletes its copies within our 14 days');
+    expect(text).not.toMatch(/zero data retention|SOC 2|ISO 27001|data cent|GDPR compliant|fully compliant/i);
   });
 
   it('separates direct-customer lawful basis from photographer instructions without inventing a basis', () => {
     expect(text).toContain("processing the customer's own personal data is objectively necessary");
     expect(text).toContain('does not provide a contract basis for processing other people depicted');
-    expect(text).toContain('has not yet been confirmed for this draft');
+    expect(text).toContain("We do not send a direct customer's photographs to an external AI provider until we have assessed and documented the lawful basis");
+    expect(text).toContain("Until then, direct customers' orders are completed without external AI processing.");
     expect(text).toContain('we do not assume consent or legitimate interests applies');
     expect(text).toContain('The controller, whether the photographer or its client, is responsible');
     expect(text).toContain('not consent under data protection law and not, by itself, a lawful basis');
   });
 
-  it('does not represent Anthropic account contracts, retention or transfer safeguards as verified', () => {
-    expect(text).toContain('the intended role for Anthropic in that processing is sub-processor');
-    expect(text).toContain('does not confirm that those arrangements have been verified or are in force for our account');
-    expect(text).toContain("Anthropic's retention and deletion arrangements for the account and service used by ORVELL Studio have not been verified");
-    expect(text).toContain('They must be confirmed before a restricted transfer takes place');
-    expect(text).not.toContain('under its own terms and its data protection arrangements with us');
+  it('describes Anthropic by its published terms without claiming verification, and keeps the transfer precondition', () => {
+    expect(text).toContain('the contracting entity for customers in the United Kingdom is Anthropic Ireland, Limited');
+    expect(text).toContain("Anthropic's role in that processing is sub-processor");
+    expect(text).toContain('until we have confirmed that these terms apply to our account and have completed our assessment of the international transfer');
+    expect(text).toContain('It is not a statement that Anthropic\'s service, or our use of it, has been independently audited or certified.');
+    expect(text).toContain('only after we have completed our own assessment of that transfer; acceptance of our legal documents does not replace that requirement');
+    expect(text).not.toMatch(/for this draft|under its own terms and its data protection arrangements with us/);
   });
 });

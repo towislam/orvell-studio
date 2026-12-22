@@ -28,7 +28,7 @@ describe('Data Processing Schedule', () => {
 
   it('keeps the 14-day retention and invents no guarantees, placeholders or company status', () => {
     expect(text).toContain('for 14 days, or for a longer period where a paid storage extension has been agreed');
-    expect(text).not.toMatch(/\[Insert|train|zero data retention|SOC 2|ISO 27001|data cent|United States|\bLtd\b|72 hours/i);
+    expect(text).not.toMatch(/\[Insert|train|zero data retention|SOC 2|ISO 27001|data cent|for this draft|\bLtd\b|72 hours/i);
   });
 
   it('requires current recorded acceptance, not payment, silence or objection withdrawal, for AI instructions', () => {
@@ -45,8 +45,9 @@ describe('Data Processing Schedule', () => {
     expect(text).toContain('not consent under data protection law and not, by itself, a lawful basis');
     expect(text).toContain('The controller must establish the lawful basis');
     expect(text).toContain('Further project instructions do not override these requirements');
-    expect(text).toContain('listing Anthropic does not confirm that a compliant sub-processor agreement is already in force');
+    expect(text).toContain('We do not send Photographer Personal Data to Anthropic until we have confirmed that these terms apply to our account and have completed our assessment of the international transfer');
+    expect(text).toContain('are deleted from Anthropic\'s systems within 30 days, except where Anthropic keeps them for longer');
     expect(text).toContain('This is a requirement, not a statement that every provider arrangement has already been verified');
-    expect(text).toContain('They must be confirmed before a restricted transfer takes place');
+    expect(text).toContain('only after we have completed our own assessment of that transfer; acceptance of this Schedule does not replace that requirement');
   });
 });
