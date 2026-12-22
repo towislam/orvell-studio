@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import postgres from 'postgres';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cleanupCutoff, parseCleanupBatch, runCleanupBatches } from '@/lib/download-link-cleanup';
 
 // A disposable local PostgreSQL instance: never connects to Lovable Cloud, MASV or email.
@@ -40,6 +40,12 @@ beforeAll(async () => {
   await db.unsafe(readFileSync('drizzle/migrations/0020_erase_expired_download_links.sql', 'utf8'));
   await db.unsafe(readFileSync('drizzle/migrations/0021_download_link_cleanup_daily_limit_and_protection.sql', 'utf8'));
   await db.unsafe(readFileSync('drizzle/migrations/0022_download_link_paid_storage_extensions.sql', 'utf8'));
+  // 0024 needs these from earlier migrations and Supabase: the photographer's login, auth.uid() and the
+  // append-only trigger function (defined in 0018).
+  await db.unsafe(`ALTER TABLE photographers ADD COLUMN user_id uuid;
+    CREATE SCHEMA auth; CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ SELECT nullif(current_setting('test.uid', true), '')::uuid $$;
+    CREATE FUNCTION public.refuse_history_change() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RAISE EXCEPTION 'append-only' USING ERRCODE = 'check_violation'; END $f$;`);
+  await db.unsafe(readFileSync('drizzle/migrations/0024_download_link_retention_14_days.sql', 'utf8'));
 }, 20000);
 
 afterAll(async () => {
@@ -76,9 +82,10 @@ beforeEach(async () => {
   await db.unsafe('TRUNCATE download_link_cleanup_runs, stripe_payment_exceptions, order_retention_events, order_internal_notes, delivery_download_links, order_deliveries, orders, photographers');
 });
 
-describe('90-day download link cleanup', () => {
-  it('puts the cutoff exactly 90 days before now', () => {
-    expect(cleanupCutoff(new Date('2027-04-01T00:00:00Z')).toISOString()).toBe('2027-01-01T00:00:00.000Z');
+// Test deliveries here are dated before migration 0024 ran (beforeAll), so they are legacy 90-day links.
+describe('download link cleanup (legacy 90-day links)', () => {
+  it('asks for links older than the 14-day retention period', () => {
+    expect(cleanupCutoff(new Date('2027-04-01T00:00:00Z')).toISOString()).toBe('2027-03-18T00:00:00.000Z');
   });
 
   it('treats an unexpected answer as a failure', () => {
@@ -132,10 +139,11 @@ describe('90-day download link cleanup', () => {
     expect(await run(2)).toEqual({ erased: 1, remaining: 0 });
   });
 
-  it('refuses to erase anything younger than 90 days, whatever it is asked', async () => {
+  it('refuses to erase anything younger than 14 days, whatever it is asked', async () => {
     await delivery(1, 'dispatched', 30);
-    await expect(db`SELECT erase_expired_download_links(now() - interval '7 days', 200)`).rejects.toThrow(/at least 90 days/);
-    await expect(db`SELECT erase_expired_download_links(NULL, 200)`).rejects.toThrow(/at least 90 days/);
+    await expect(db`SELECT erase_expired_download_links(now() - interval '7 days', 200)`).rejects.toThrow(/at least 14 days/);
+    await expect(db`SELECT erase_expired_download_links(now() - interval '13 days', 200)`).rejects.toThrow(/at least 14 days/);
+    await expect(db`SELECT erase_expired_download_links(NULL, 200)`).rejects.toThrow(/at least 14 days/);
     expect(await sealed()).toEqual(['link-1']);
   });
 
@@ -385,5 +393,90 @@ describe('90-day download link cleanup', () => {
       await fact(3, 'refund', 're_3', 'succeeded', 1);
       expect(await answer()).toMatchObject({ erased: 3, protected: 0 });
     });
+  });
+});
+
+describe('migration 0024: 14-day links for new deliveries', () => {
+  const P = '00000000-0000-4000-8000-000000000a01';
+  const U = '00000000-0000-4000-8000-000000000b01';
+  const erase = (days: number) => db`SELECT erase_expired_download_links(now() - ${`${days} days`}::interval, 200) AS r`;
+  const expiry = async (n: number) => (await db`SELECT download_link_expiry(order_id, dispatched_at) - dispatched_at AS e FROM order_deliveries WHERE id = ${id(n)}`)[0]!['e'] as string;
+  const protection = async (n: number) => (await db`SELECT download_link_protection(order_id, id) AS p FROM order_deliveries WHERE id = ${id(n)}`)[0]!['p'] as string | null;
+  /** Moves the 14-day rule's start (test only: the live row is fixed by its trigger). */
+  const ruleFrom = (daysAgo: number) => db.unsafe(`ALTER TABLE download_link_retention_policy DISABLE TRIGGER download_link_retention_policy_fixed;
+    UPDATE download_link_retention_policy SET fourteen_day_rule_from = now() - interval '${daysAgo} days';
+    ALTER TABLE download_link_retention_policy ENABLE TRIGGER download_link_retention_policy_fixed;`);
+  afterEach(async () => { await ruleFrom(0); await db.unsafe(`RESET test.uid`); });
+
+  it('keeps the policy row fixed', async () => {
+    await expect(db`UPDATE download_link_retention_policy SET retention_days = 14`).rejects.toThrow(/append-only/);
+    await expect(db`DELETE FROM download_link_retention_policy`).rejects.toThrow(/append-only/);
+    expect((await db`SELECT count(*)::int AS n FROM download_link_retention_policy`)[0]!['n']).toBe(1);
+  });
+
+  it('refuses a cutoff younger than 14 days and accepts 14', async () => {
+    await expect(erase(13)).rejects.toThrow(/at least 14 days/);
+    await expect(db`SELECT erase_expired_download_links(NULL, 200)`).rejects.toThrow(/at least 14 days/);
+    await erase(14);
+  });
+
+  it('deliveries sent before the rule keep 90 days: nothing customers already have is shortened', async () => {
+    await ruleFrom(0);
+    await delivery(1, 'dispatched', 20);
+    await delivery(2, 'dispatched', 91);
+    expect(await expiry(1)).toBe('90 days');
+    expect(await protection(1)).toBe('retention_period');
+    expect(await protection(2)).toBeNull();
+    expect((await erase(14))[0]!['r']).toMatchObject({ erased: 1, protected: 1 });
+    expect(await sealed()).toEqual(['link-1']);
+  });
+
+  it('deliveries sent after the rule are kept 14 days, then erased by the daily cleanup', async () => {
+    await ruleFrom(365);
+    await delivery(1, 'dispatched', 10);
+    await delivery(2, 'dispatched', 15);
+    expect(await expiry(2)).toBe('14 days');
+    expect(await protection(1)).toBe('retention_period');
+    expect(await protection(2)).toBeNull();
+    expect((await erase(14))[0]!['r']).toMatchObject({ erased: 1 });
+    expect(await sealed()).toEqual(['link-1']);
+    expect((await db`SELECT note FROM order_internal_notes`)[0]!['note']).toContain('14 days after the delivery was sent');
+  });
+
+  it('a paid extension adds its months and protects the link; a refund removes it', async () => {
+    await ruleFrom(365);
+    await delivery(1, 'dispatched', 30);
+    await fact(1, 'storage_extension', 'cs_ext', 'paid', 2);
+    await db`UPDATE order_retention_events SET months = 3 WHERE ref = 'cs_ext'`;
+    const same = await db`SELECT download_link_expiry(order_id, dispatched_at) = dispatched_at + interval '14 days' + interval '3 months' AS ok FROM order_deliveries WHERE id = ${id(1)}`;
+    expect(same[0]!['ok']).toBe(true);
+    expect(await protection(1)).toBe('storage_extension');
+    expect((await erase(14))[0]!['r']).toMatchObject({ erased: 0 });
+    await fact(1, 'storage_extension', 'cs_ext', 'refunded', 1);
+    expect(await protection(1)).toBeNull();
+  });
+
+  it('an open dispute still protects a link past its 14 days', async () => {
+    await ruleFrom(365);
+    await delivery(1, 'dispatched', 30);
+    await fact(1, 'dispute', 'dp_1', 'needs_response', 1);
+    expect(await protection(1)).toBe('dispute');
+    expect((await erase(14))[0]!['r']).toMatchObject({ erased: 0 });
+  });
+
+  it('customer_download_expiry answers only for the signed-in photographer’s own order', async () => {
+    await ruleFrom(365);
+    await db`INSERT INTO photographers (id, email, user_id) VALUES (${P}, 'p@example.test', ${U})`;
+    await delivery(1, 'dispatched', 5);
+    await db`UPDATE orders SET photographer_id = ${P} WHERE id = ${orderId(1)}`;
+    const ask = async (uid: string) => {
+      await db.unsafe(`SET test.uid = '${uid}'`);
+      return (await db`SELECT customer_download_expiry(${orderId(1)}) - (SELECT dispatched_at FROM order_deliveries WHERE id = ${id(1)}) AS e`)[0]!['e'];
+    };
+    expect(await ask(U)).toBe('14 days');
+    expect(await ask('00000000-0000-4000-8000-000000000b99')).toBeNull();
+    expect(await ask('')).toBeNull();
+    const grants = await db`SELECT has_function_privilege('anon', 'customer_download_expiry(uuid)', 'EXECUTE') AS a, has_function_privilege('authenticated', 'customer_download_expiry(uuid)', 'EXECUTE') AS b, has_function_privilege('authenticated', 'download_link_expiry(uuid, timestamptz)', 'EXECUTE') AS c`;
+    expect(grants[0]).toEqual({ a: false, b: true, c: false });
   });
 });

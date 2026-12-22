@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { attemptDeliveryEmail, type DeliveryEmailDeps } from '@/lib/delivery-email';
-import { describeDownloadAccess, openDownloadAccess, type AccessLink, type DownloadAccessDeps } from '@/lib/download-access';
+import { describeDownloadAccess, linkAvailableUntil, openDownloadAccess, type AccessLink, type DownloadAccessDeps } from '@/lib/download-access';
 import { downloadAccessToken, hashAccessToken } from '@/lib/download-link';
 
 const SECRET = 'test-only-secret-not-used-anywhere-real';
@@ -56,6 +56,27 @@ describe('tracked download page', () => {
     expect(await openDownloadAccess(old.token, old.deps, NOW)).toEqual({ outcome: 'unavailable', reason: 'expired' });
     expect(old.w.stored).toBe(false);
     expect(old.w.opens).toEqual([]);
+  });
+});
+
+describe('download link expiry (14-day retention, paid extensions)', () => {
+  it('falls back to 14 days after dispatch when the database expiry is not given', async () => {
+    const link = await world({ dispatchedAt: '2027-02-01T10:00:00Z' });
+    expect(linkAvailableUntil({ dispatchedAt: '2027-02-01T10:00:00Z' })?.toISOString()).toBe('2027-02-15T10:00:00.000Z');
+    expect(await describeDownloadAccess(link.token, link.deps, new Date('2027-02-15T10:00:00Z'))).toBe('ready');
+    expect(await describeDownloadAccess(link.token, link.deps, new Date('2027-02-15T10:00:01Z'))).toBe('expired');
+    expect(await openDownloadAccess(link.token, link.deps, new Date('2027-02-16T10:00:00Z'))).toEqual({ outcome: 'unavailable', reason: 'expired' });
+    expect(link.w.stored).toBe(false);
+  });
+
+  it('follows the database expiry, so a paid extension keeps the link working past 14 days', async () => {
+    const extended = await world({ dispatchedAt: '2027-02-01T10:00:00Z', expiresAt: '2027-05-15T10:00:00Z' });
+    expect(await openDownloadAccess(extended.token, extended.deps, new Date('2027-04-01T10:00:00Z'))).toEqual({ outcome: 'redirect', url: MASV });
+    expect(await describeDownloadAccess(extended.token, extended.deps, new Date('2027-05-15T10:00:01Z'))).toBe('expired');
+  });
+
+  it('never expires a link that was not sent yet', () => {
+    expect(linkAvailableUntil({ dispatchedAt: null, expiresAt: null })).toBeNull();
   });
 });
 

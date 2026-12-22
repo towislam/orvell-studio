@@ -4,8 +4,13 @@ import type { Tables } from '@/integrations/supabase/types';
 
 // A photographer's own view. Reads run as the signed-in user, so the database's access rules return
 // only their own record and orders; internal notes and delivery review records are never requested.
-export type AccountOrder = Pick<Tables<'orders'>, 'id' | 'order_reference' | 'package_name' | 'photograph_count' | 'amount_pence' | 'currency' | 'payment_status' | 'workflow_status' | 'masv_upload_link' | 'upload_received_at' | 'delivered_at' | 'created_at'>;
+export type AccountOrder = Pick<Tables<'orders'>, 'id' | 'order_reference' | 'package_name' | 'photograph_count' | 'amount_pence' | 'currency' | 'payment_status' | 'workflow_status' | 'masv_upload_link' | 'upload_received_at' | 'delivered_at' | 'created_at'> & { download_available_until: string | null };
 export type AccountData = { photographer: Pick<Tables<'photographers'>, 'name' | 'business_name' | 'email'> | null; orders: AccountOrder[] };
+
+async function customerDownloadExpiry(orderId: string): Promise<string | null> {
+  const { data, error } = await supabase.rpc('customer_download_expiry', { p_order_id: orderId });
+  return !error && typeof data === 'string' && Number.isFinite(Date.parse(data)) ? data : null;
+}
 
 export const accountQuery = (userId: string) =>
   queryOptions({
@@ -21,6 +26,12 @@ export const accountQuery = (userId: string) =>
         .order('created_at', { ascending: false })
         .limit(200);
       if (ordersError) throw ordersError;
-      return { photographer, orders };
+      // The download link's last day for delivered orders (the customer's own orders only, checked by the
+      // database). If the database cannot answer, the date is simply not shown.
+      const withExpiry = await Promise.all((orders ?? []).map(async (order) => ({
+        ...order,
+        download_available_until: order.delivered_at ? await customerDownloadExpiry(order.id) : null,
+      })));
+      return { photographer, orders: withExpiry };
     },
   });

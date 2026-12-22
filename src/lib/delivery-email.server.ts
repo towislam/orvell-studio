@@ -4,6 +4,7 @@ import { CONTACT } from '@/lib/email-templates/shared';
 import { downloadAccessToken, hashAccessToken, isMasvDownloadUrl, openDownloadUrl } from '@/lib/download-link';
 import { PUBLIC_SITE_ORIGIN } from '@/lib/site-url';
 import { untypedFrom } from '@/lib/untyped-rpc.server';
+import { downloadLinkExpiry } from '@/lib/download-expiry.server';
 import { alertOwner, eraseDownloadLink } from '@/lib/notifications.server';
 import { DeliveryEmailFailure, attemptDeliveryEmail, deliveryEmailAlertText, giveUpDeliveryEmail, type DeliveryEmailDeps, type DeliveryEmailOutcome } from '@/lib/delivery-email';
 
@@ -30,11 +31,14 @@ function createDeps(): DeliveryEmailDeps {
       }
     },
     async send(deliveryId, downloadUrl) {
-      const { data, error } = await supabaseAdmin.from('order_deliveries').select('photo_count, order:orders!inner(order_reference, photographer:photographers!inner(name, email))').eq('id', deliveryId).maybeSingle();
+      const { data, error } = await supabaseAdmin.from('order_deliveries').select('photo_count, order_id, dispatched_at, order:orders!inner(order_reference, photographer:photographers!inner(name, email))').eq('id', deliveryId).maybeSingle();
       if (error || !data) throw new DeliveryEmailFailure('lookup_failed');
       const customer = data.order.photographer;
+      // The link's last day, from the database (retention period plus paid extensions). Unknown: the line is left out.
+      const expiry = await downloadLinkExpiry(data.order_id, data.dispatched_at).catch(() => null);
+      const availableUntil = expiry ? new Date(expiry).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' }) : undefined;
       const result = await sendTemplateEmail('delivery-sent', customer.email, {
-        templateData: { ...(customer.name && customer.name !== customer.email ? { name: customer.name } : {}), orderReference: data.order.order_reference, photographs: data.photo_count.toLocaleString('en-GB'), downloadUrl },
+        templateData: { ...(customer.name && customer.name !== customer.email ? { name: customer.name } : {}), orderReference: data.order.order_reference, photographs: data.photo_count.toLocaleString('en-GB'), downloadUrl, ...(availableUntil ? { availableUntil } : {}) },
         // One key per delivery, the same on every attempt, so an email that already went out is never sent twice.
         idempotencyKey: `delivery-sent-${deliveryId}`,
         replyTo: CONTACT,

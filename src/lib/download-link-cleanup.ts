@@ -1,7 +1,7 @@
 // Rules for erasing stored download links. Pure, so they are tested without a database.
-// The database routine erase_expired_download_links enforces the 90-day floor, the daily limit and the
+// The database routine erase_expired_download_links enforces the 14-day floor, the daily limit and the
 // protection rules on its own; these values only shape how the website asks.
-export const DOWNLOAD_LINK_KEEP_DAYS = 90;
+export const DOWNLOAD_LINK_KEEP_DAYS = 14;   // must match the database floor (see docs/lovable-retention-14-day-links.md)
 export const CLEANUP_BATCH_SIZE = 200;
 export const CLEANUP_MAX_BATCHES = 5;
 export const CLEANUP_DAILY_LIMIT = CLEANUP_BATCH_SIZE * CLEANUP_MAX_BATCHES;
