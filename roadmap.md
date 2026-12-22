@@ -1,8 +1,8 @@
 # ORVELL Studio
-- [ ] Launch (22 Dec 2026): publish the final legal documents (terms r3, privacy r4, dps r3) with the outside-AI gate closed, then update the five Stripe links (owner approved): version names, Order type question, checkbox wording naming the DPS. Verify afterwards.
+- [x] Launch (22 Dec 2026): final legal documents (terms r3, privacy r4, dps r3) published with the outside-AI gate closed; live pages, webhook and engine protection checked.
+- [ ] Stripe links: the website's key is read-only, so the owner must enter the version names, Order type question and checkbox wording on the five links (or grant Payment Links write). Until then orders record no versions.
 - [ ] Outside AI for customer photographs stays blocked until the owner signs the DPIA/LIA conditions (transfer assessment, engine evidence, lawful basis, adviser review).
 - [x] Final AI legal drafts: aligned authorisation, lawful-basis and provider-verification wording; all 32 legal-document/version tests passed. Kept unpublished.
-- [ ] Final AI legal approval: owner/solicitor must confirm the lawful basis, any additional data conditions and actual Anthropic account contracts/transfer safeguards before publication or external processing.
 - [x] Build editorial design system and homepage.
 - [x] Build Services, About, Portfolio and Contact pages.
 - [x] Store and verify private contact enquiries.
