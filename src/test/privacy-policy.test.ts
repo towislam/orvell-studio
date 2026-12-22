@@ -13,9 +13,9 @@ describe('Privacy Policy', () => {
     expect(text).toContain('Edited photographs: 14 days after final gallery delivery.');
   });
 
-  it('names ORVELL Studio as controller with no placeholder', () => {
+  it('names Tow Islam, trading as ORVELL Studio, as controller with no placeholder', () => {
     expect(text).not.toMatch(/\[Insert|full legal name/i);
-    expect(privacySections[0]?.blocks).toContain('**ORVELL Studio**\nEmail: hello@orvellstudio.com\nWebsite: https://orvellstudio.com');
+    expect(privacySections[0]?.blocks).toContain('**Tow Islam, trading as ORVELL Studio**\nCannon Street Road, London, E1 2LJ, United Kingdom\nEmail: hello@orvellstudio.com\nWebsite: https://orvellstudio.com');
   });
 
   it('offers a paid extension before the period ends and confirms the revised deletion date', () => {

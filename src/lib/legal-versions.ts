@@ -11,8 +11,8 @@ import { termsSections, termsUpdated } from '@/lib/terms-and-conditions';
  * engine then keeps their photographs local only (it never uses outside AI for them).
  */
 export const legalVersions = {
-  terms: { label: 'terms-2026-12-13', effective: termsUpdated },
-  privacy: { label: 'privacy-2026-12-13', effective: privacyUpdated },
+  terms: { label: 'terms-2026-12-22', effective: termsUpdated },
+  privacy: { label: 'privacy-2026-12-22', effective: privacyUpdated },
   dps: null as { label: string; effective: string } | null,
 };
 

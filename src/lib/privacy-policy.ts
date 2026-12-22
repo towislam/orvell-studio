@@ -1,18 +1,18 @@
 // The Privacy Policy as directed by the owner (he reviews every change before it is published). A string is a paragraph (**bold** marks emphasis and sub-headings,
 // a line break stays a line break), an array is a bulleted list. By the owner's instruction the data controller is named
-// as ORVELL Studio: no legal-name or address placeholder.
+// as Tow Islam, trading as ORVELL Studio, with the business address he confirmed on 22 December 2026.
 import type { PolicySection } from './policy-blocks';
 
-export const privacyUpdated = "13 December 2026";
+export const privacyUpdated = "22 December 2026";
 export const privacySections: readonly PolicySection[] = [
   { title: "Introduction", blocks: [
     "ORVELL Studio respects your privacy and is committed to protecting your personal information.",
     "This Privacy Policy explains how ORVELL Studio collects, uses, stores and protects personal information when you visit our website, contact us, purchase our services or use our wedding photography post-production services.",
     "This policy applies to both:",
     ["Professional photographers and photography businesses (B2B customers).", "Individuals and couples purchasing our services directly (B2C customers)."],
-    "ORVELL Studio operates as a sole-trader business under the trading name ORVELL Studio.",
+    "ORVELL Studio is the trading name of Tow Islam, who operates the business as a UK sole trader. In this Privacy Policy, references to \"ORVELL Studio\", \"we\", \"us\" and \"our\" refer to Tow Islam trading as ORVELL Studio.",
     "For data protection purposes, the data controller is:",
-    "**ORVELL Studio**\nEmail: hello@orvellstudio.com\nWebsite: https://orvellstudio.com",
+    "**Tow Islam, trading as ORVELL Studio**\nCannon Street Road, London, E1 2LJ, United Kingdom\nEmail: hello@orvellstudio.com\nWebsite: https://orvellstudio.com",
   ] },
   { title: "Professional Photographers and Data Processing Roles", blocks: [
     "This section explains ORVELL Studio's role where a professional photographer or photography business submits wedding photographs to us for post-production.",
@@ -157,7 +157,7 @@ export const privacySections: readonly PolicySection[] = [
   ] },
   { title: "Contact Us", blocks: [
     "If you have questions about this Privacy Policy, how we process personal information or wish to exercise your data protection rights, please contact:",
-    "**ORVELL Studio**\nEmail: hello@orvellstudio.com\nWebsite: https://orvellstudio.com",
+    "**Tow Islam, trading as ORVELL Studio**\nCannon Street Road, London, E1 2LJ, United Kingdom\nEmail: hello@orvellstudio.com\nWebsite: https://orvellstudio.com",
   ] },
   { title: "Right to Complain", blocks: [
     "If you are unhappy with how we have handled your personal information, please contact us first so that we can try to resolve your concern.",

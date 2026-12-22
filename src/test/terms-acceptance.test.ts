@@ -5,14 +5,14 @@ import { decideAcceptance, engineTermsAcceptance } from '@/lib/terms-acceptance'
 import { toEngineOrder } from '@/lib/engine-order-feed';
 
 const dropdown = (value: string) => [{ key: 'order_type', type: 'dropdown', dropdown: { value } }];
-const meta = { terms_version: 'terms-2026-12-13', privacy_version: 'privacy-2026-12-13' };
+const meta = { terms_version: 'terms-2026-12-22', privacy_version: 'privacy-2026-12-22' };
 const base = { consentTermsOfService: 'accepted', customFields: dropdown('direct'), linkMetadata: meta, eventCreatedSeconds: 1_800_000_000 };
 
 describe('legal document versions', () => {
   it('pins every current text: changing the words needs a new version label', () => {
     const sha = (text: string) => createHash('sha256').update(text).digest('hex');
-    expect({ label: legalVersions.terms.label, sha: sha(legalText('terms')) }).toEqual({ label: 'terms-2026-12-13', sha: '265cb9696e96800b449d64851b29b9759b7853c9e2d7ceaaa21d1d9010f3eb01' });
-    expect({ label: legalVersions.privacy.label, sha: sha(legalText('privacy')) }).toEqual({ label: 'privacy-2026-12-13', sha: 'c1ebda001629de17439d7b6a24c4e294018b30493c7997ecc066630c900d7b4d' });
+    expect({ label: legalVersions.terms.label, sha: sha(legalText('terms')) }).toEqual({ label: 'terms-2026-12-22', sha: '7b982ca96abacabf1b142c0866d975b5d9f9dc946024c9583c3224147b504595' });
+    expect({ label: legalVersions.privacy.label, sha: sha(legalText('privacy')) }).toEqual({ label: 'privacy-2026-12-22', sha: 'a594700fb2fbf1a2ed294c5dd30a81b405ff94245cd055828c4c29da192944c3' });
     // No Data Processing Schedule has been approved, so none is offered as accepted.
     expect(legalVersions.dps).toBeNull();
   });
@@ -20,7 +20,7 @@ describe('legal document versions', () => {
 
 describe('terms acceptance at checkout', () => {
   it('records a direct order with the current versions at Stripe’s event time', () => {
-    expect(decideAcceptance(base)).toEqual({ outcome: 'recorded', orderType: 'direct', termsVersion: 'terms-2026-12-13', privacyVersion: 'privacy-2026-12-13', dpsVersion: null, acceptedAt: new Date(1_800_000_000_000).toISOString() });
+    expect(decideAcceptance(base)).toEqual({ outcome: 'recorded', orderType: 'direct', termsVersion: 'terms-2026-12-22', privacyVersion: 'privacy-2026-12-22', dpsVersion: null, acceptedAt: new Date(1_800_000_000_000).toISOString() });
   });
 
   it('rejects, without blocking the order, when anything is missing or doubtful', () => {

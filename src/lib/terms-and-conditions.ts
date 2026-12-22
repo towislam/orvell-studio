@@ -3,7 +3,7 @@
 import type { PolicySection, PolicyTable } from './policy-blocks';
 import { packages } from './pricing-catalog';
 
-export const termsUpdated = "13 December 2026";
+export const termsUpdated = "22 December 2026";
 
 const packageTable: PolicyTable = {
   head: ['Package', 'Edited photographs', 'Price'],
@@ -14,9 +14,12 @@ export const termsSections: readonly PolicySection[] = [
   { title: "Introduction", blocks: [
     "These Terms & Conditions govern the use of the ORVELL Studio website and the purchase of photography post-production services.",
     "ORVELL Studio provides professional wedding photography post-production services to professional photographers, photography studios and individuals, including couples.",
-    "ORVELL Studio operates as a sole-trader business.",
     "By placing an order through our website, you agree to these Terms & Conditions.",
-    "**Trading name:** ORVELL Studio\n**Email:** hello@orvellstudio.com\n**Website:** https://orvellstudio.com",
+  ] },
+  { title: "Business Identity", blocks: [
+    "ORVELL Studio is a trading name of Tow Islam, who operates the business as a UK sole trader. ORVELL Studio is not a limited company.",
+    "In these Terms & Conditions, references to \"ORVELL Studio\", \"we\", \"us\" and \"our\" refer to Tow Islam trading as ORVELL Studio.",
+    "**Proprietor:** Tow Islam\n**Trading name:** ORVELL Studio\n**Business structure:** UK sole trader\n**Business address:** Cannon Street Road, London, E1 2LJ, United Kingdom\n**Email:** hello@orvellstudio.com\n**Website:** https://orvellstudio.com",
   ] },
   { title: "Our Services", blocks: [
     "ORVELL Studio provides professional wedding photography post-production services, including:",
