@@ -34,4 +34,11 @@ describe('Terms & Conditions', () => {
   it('makes no claim about how Anthropic trains, stores or hosts', () => {
     expect(JSON.stringify(termsSections)).not.toMatch(/train|zero data retention|SOC 2|ISO 27001|data cent/i);
   });
+
+  it('requires recorded order authorisation without calling acceptance data protection consent', () => {
+    const ai = JSON.stringify(termsSections[7]);
+    expect(ai).toContain('has been recorded for that order through our checkout acceptance mechanism');
+    expect(ai).toContain('not consent under data protection law and not, by itself, a lawful basis');
+    expect(ai).toContain('must be satisfied before photographs or project information are sent to Anthropic');
+  });
 });

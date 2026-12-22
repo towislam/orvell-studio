@@ -1,4 +1,6 @@
 # ORVELL Studio
+- [x] Final AI legal drafts: aligned authorisation, lawful-basis and provider-verification wording; all 32 legal-document/version tests passed. Kept unpublished.
+- [ ] Final AI legal approval: owner/solicitor must confirm the lawful basis, any additional data conditions and actual Anthropic account contracts/transfer safeguards before publication or external processing.
 - [x] Build editorial design system and homepage.
 - [x] Build Services, About, Portfolio and Contact pages.
 - [x] Store and verify private contact enquiries.

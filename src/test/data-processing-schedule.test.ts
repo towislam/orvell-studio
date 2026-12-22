@@ -30,4 +30,23 @@ describe('Data Processing Schedule', () => {
     expect(text).toContain('for 14 days, or for a longer period where a paid storage extension has been agreed');
     expect(text).not.toMatch(/\[Insert|train|zero data retention|SOC 2|ISO 27001|data cent|United States|\bLtd\b|72 hours/i);
   });
+
+  it('requires current recorded acceptance, not payment, silence or objection withdrawal, for AI instructions', () => {
+    expect(text).toContain('An order or payment alone is not a record of acceptance of this Schedule');
+    expect(text).toContain('acceptance of the current versions of the Terms & Conditions, Privacy Policy and this Schedule has been recorded for that order');
+    expect(text).toContain('there is no active AI-processing objection for that order');
+    expect(text).toContain('using the checkout facts held by Stripe');
+    expect(text).toContain('Missing, incomplete or non-current acceptance, or the absence of an objection alone, does not authorise Anthropic processing');
+    expect(text).toContain('Withdrawing an objection does not, on its own, authorise it');
+    expect(text).not.toContain('unless the Photographer objects for the order concerned');
+  });
+
+  it('keeps lawful basis and verified provider arrangements as separate preconditions', () => {
+    expect(text).toContain('not consent under data protection law and not, by itself, a lawful basis');
+    expect(text).toContain('The controller must establish the lawful basis');
+    expect(text).toContain('Further project instructions do not override these requirements');
+    expect(text).toContain('listing Anthropic does not confirm that a compliant sub-processor agreement is already in force');
+    expect(text).toContain('This is a requirement, not a statement that every provider arrangement has already been verified');
+    expect(text).toContain('They must be confirmed before a restricted transfer takes place');
+  });
 });

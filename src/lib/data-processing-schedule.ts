@@ -8,7 +8,7 @@ export const dpsUpdated = "22 December 2026";
 export const dpsSections: readonly PolicySection[] = [
   { title: "Introduction and Status", blocks: [
     "This Data Processing Schedule applies where ORVELL Studio processes personal data on behalf of a customer who is a professional photographer, photography studio or other business (the \"Photographer\") in order to provide wedding photography post-production services.",
-    "It forms part of the Terms & Conditions between ORVELL Studio and the Photographer. A Photographer who accepts the Terms & Conditions when placing an order also accepts the version of this Schedule in force at that time, and that version applies to the order.",
+    "It forms part of the Terms & Conditions between ORVELL Studio and the Photographer. Acceptance for an order must be recorded through our checkout acceptance mechanism, identifying the versions of the Terms & Conditions, Privacy Policy and this Schedule accepted for that order. An order or payment alone is not a record of acceptance of this Schedule.",
     "This Schedule does not apply to individuals and couples who purchase our services directly for their own photographs. Our Privacy Policy explains how we handle their information.",
     "In this Schedule, \"ORVELL Studio\", \"we\", \"us\" and \"our\" mean Tow Islam trading as ORVELL Studio. \"Data protection law\" means the UK GDPR, the Data Protection Act 2018 and any other data protection law that applies to the processing. \"Controller\", \"processor\", \"personal data\", \"processing\", \"data subject\" and \"personal data breach\" have the meanings given in data protection law.",
     "\"Photographer Personal Data\" means the personal data contained in the photographs, files and project information that the Photographer submits to us for an order.",
@@ -41,7 +41,8 @@ export const dpsSections: readonly PolicySection[] = [
     "ORVELL Studio will process Photographer Personal Data only on the Photographer's documented instructions, unless the law requires otherwise. If the law requires other processing, we will tell the Photographer before carrying it out, unless the law prevents us from doing so.",
     "The Photographer's documented instructions are:",
     ["The Terms & Conditions and this Schedule.", "The order placed and the package selected.", "The project information, editing style preferences and editing instructions submitted with the order.", "Any further written instructions that the Photographer gives and ORVELL Studio accepts."],
-    "The Photographer instructs ORVELL Studio to use AI-assisted technology, including Claude provided by Anthropic, as described in this Schedule, unless the Photographer objects for the order concerned.",
+    "An instruction to use AI-assisted technology, including Claude provided by Anthropic, takes effect for an order only where acceptance of the current versions of the Terms & Conditions, Privacy Policy and this Schedule has been recorded for that order through our checkout acceptance mechanism and there is no active AI-processing objection for that order. The record identifies the order and customer, the order type, the accepted document versions and the acceptance time, using the checkout facts held by Stripe. Missing, incomplete or non-current acceptance, or the absence of an objection alone, does not authorise Anthropic processing. Withdrawing an objection does not, on its own, authorise it.",
+    "Recorded acceptance is a contractual authorisation requirement, not consent under data protection law and not, by itself, a lawful basis for processing personal data. The controller must establish the lawful basis and any additional legal conditions, and applicable provider contracts and international-transfer requirements must be satisfied before Photographer Personal Data is sent to Anthropic. Further project instructions do not override these requirements.",
     "We will tell the Photographer if, in our opinion, an instruction breaches data protection law.",
     "We will not use Photographer Personal Data for our own marketing, advertising or portfolio purposes without the appropriate permission.",
   ] },
@@ -66,19 +67,21 @@ export const dpsSections: readonly PolicySection[] = [
     "An objection applies from the time we receive it and cannot reverse processing that has already taken place. Withdrawing an objection does not, on its own, authorise AI-assisted processing.",
   ] },
   { title: "Sub-Processors", blocks: [
-    "The Photographer gives ORVELL Studio general authorisation to engage sub-processors to help provide the services.",
-    "The sub-processors we currently use for Photographer Personal Data are:",
+    "The Photographer's recorded acceptance of this Schedule gives ORVELL Studio general contractual authorisation to engage the listed sub-processors to help provide the services, subject to the order-level AI authorisation requirements and the other requirements of this Schedule. It does not establish a lawful basis or confirm that provider contracts or transfer safeguards have been verified.",
+    "The providers identified for the following sub-processor roles are:",
     { head: ['Sub-processor', 'What it does', 'Information involved'], rows: [
       ['MASV', 'Secure file transfer: receiving original photographs and delivering completed galleries.', 'Photographs and project information submitted with the upload.'],
       ['Anthropic', 'AI-assisted post-production support (Claude), only where it is authorised for the order.', 'JPEG copies of photographs and relevant project information.'],
       ['Lovable Cloud and its underlying infrastructure providers', 'Website hosting and order administration.', 'Order and project information. Photographs are not stored on the website.'],
     ] },
+    "Anthropic's sub-processor role is conditional on confirming the applicable contracting entity, account terms and data processing agreement for the service used by ORVELL Studio. Those arrangements have not been verified for this draft; listing Anthropic does not confirm that a compliant sub-processor agreement is already in force.",
     "We will tell the Photographer about any intended addition or replacement of a sub-processor by publishing an updated version of this Schedule or by email, giving reasonable notice before the change takes effect. The Photographer may object to the change on reasonable data protection grounds by contacting us. If the objection cannot be resolved, the Photographer may choose not to place further orders, and any existing order will be dealt with under the Refund & Cancellation Policy.",
-    "We will put in place with each sub-processor a written contract that imposes data protection obligations appropriate to the processing it carries out, as data protection law requires. ORVELL Studio remains responsible to the Photographer for its sub-processors' performance of those obligations, as data protection law requires.",
+    "Before a sub-processor processes Photographer Personal Data on our behalf, we must put in place a written contract imposing the data protection obligations required for that processing. This is a requirement, not a statement that every provider arrangement has already been verified. ORVELL Studio remains responsible to the Photographer for its sub-processors' performance of those obligations, as data protection law requires.",
   ] },
   { title: "International Transfers", blocks: [
     "Some sub-processors may process or store Photographer Personal Data outside the United Kingdom.",
     "ORVELL Studio will transfer Photographer Personal Data outside the United Kingdom only where a transfer mechanism or safeguard recognised by UK data protection law is in place. Depending on the sub-processor and the destination, this may be an applicable adequacy regulation or an appropriate safeguard, such as approved contractual protections.",
+    "The processing locations and any required UK international-transfer mechanism, safeguards and assessment for the Anthropic service used by ORVELL Studio have not been verified for this draft. They must be confirmed before a restricted transfer takes place; acceptance of this Schedule does not replace those requirements.",
     "The Photographer authorises transfers made on this basis. We will provide further information about relevant transfers and safeguards on request.",
   ] },
   { title: "Personal Data Breaches", blocks: [

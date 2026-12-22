@@ -5,25 +5,25 @@ import { decideAcceptance, engineTermsAcceptance } from '@/lib/terms-acceptance'
 import { toEngineOrder } from '@/lib/engine-order-feed';
 
 const dropdown = (value: string) => [{ key: 'order_type', type: 'dropdown', dropdown: { value } }];
-const meta = { terms_version: 'terms-2026-12-22-r2', privacy_version: 'privacy-2026-12-22-r2' };
+const meta = { terms_version: 'terms-2026-12-22-r3', privacy_version: 'privacy-2026-12-22-r3' };
 const base = { consentTermsOfService: 'accepted', customFields: dropdown('direct'), linkMetadata: meta, eventCreatedSeconds: 1_800_000_000 };
 
 describe('legal document versions', () => {
   it('pins every current text: changing the words needs a new version label', () => {
     const sha = (text: string) => createHash('sha256').update(text).digest('hex');
-    expect({ label: legalVersions.terms.label, sha: sha(legalText('terms')) }).toEqual({ label: 'terms-2026-12-22-r2', sha: '25c57dd659c93a5ca789c6b096c80be549b882fa834d1b6ff74ed8bcd1ddce97' });
-    expect({ label: legalVersions.privacy.label, sha: sha(legalText('privacy')) }).toEqual({ label: 'privacy-2026-12-22-r2', sha: '1513d42a02e51ff21acce3fb5b726f404e22b2e43a3d0903dbe298a7f7643f91' });
-    expect({ label: legalVersions.dps.label, sha: sha(legalText('dps')) }).toEqual({ label: 'dps-2026-12-22', sha: '5abea9290ccce4391af58d5b547ed50cd6510f787c8619a15450a2cb2cd7ac11' });
+    expect({ label: legalVersions.terms.label, sha: sha(legalText('terms')) }).toEqual({ label: 'terms-2026-12-22-r3', sha: 'd67ff719ac899a439273ef3eccf1c25b8d4bf2f83d766ef5e92eea226abdeee3' });
+    expect({ label: legalVersions.privacy.label, sha: sha(legalText('privacy')) }).toEqual({ label: 'privacy-2026-12-22-r3', sha: '9b40f17e9ce482e500dc8767b95a572010c53d1acd2c5541ccbea9e188e218c5' });
+    expect({ label: legalVersions.dps.label, sha: sha(legalText('dps')) }).toEqual({ label: 'dps-2026-12-22-r2', sha: '3d6b4eadb89f1ca3ec5e307eb024219d61f0059fec0e8142239befbd107fd5d9' });
     // Every document has its own label, and none reuses a label that named an earlier text.
     const labels = [legalVersions.terms.label, legalVersions.privacy.label, legalVersions.dps.label];
     expect(new Set(labels).size).toBe(3);
-    for (const old of ['terms-2026-12-13', 'privacy-2026-12-13', 'terms-2026-12-22', 'privacy-2026-12-22']) expect(labels).not.toContain(old);
+    for (const old of ['terms-2026-12-13', 'privacy-2026-12-13', 'terms-2026-12-22', 'privacy-2026-12-22', 'terms-2026-12-22-r2', 'privacy-2026-12-22-r2', 'dps-2026-12-22']) expect(labels).not.toContain(old);
   });
 });
 
 describe('terms acceptance at checkout', () => {
   it('records a direct order with the current versions at Stripe’s event time', () => {
-    expect(decideAcceptance(base)).toEqual({ outcome: 'recorded', orderType: 'direct', termsVersion: 'terms-2026-12-22-r2', privacyVersion: 'privacy-2026-12-22-r2', dpsVersion: null, acceptedAt: new Date(1_800_000_000_000).toISOString() });
+    expect(decideAcceptance(base)).toEqual({ outcome: 'recorded', orderType: 'direct', termsVersion: 'terms-2026-12-22-r3', privacyVersion: 'privacy-2026-12-22-r3', dpsVersion: null, acceptedAt: new Date(1_800_000_000_000).toISOString() });
   });
 
   it('rejects, without blocking the order, when anything is missing or doubtful', () => {
@@ -36,7 +36,7 @@ describe('terms acceptance at checkout', () => {
 
   it('records a photographer order only when the link also names the current Data Processing Schedule', () => {
     const photographer = { ...base, customFields: dropdown('photographer') };
-    expect(decideAcceptance({ ...photographer, linkMetadata: { ...meta, dps_version: 'dps-2026-12-22' } })).toMatchObject({ outcome: 'recorded', orderType: 'photographer', dpsVersion: 'dps-2026-12-22' });
+    expect(decideAcceptance({ ...photographer, linkMetadata: { ...meta, dps_version: 'dps-2026-12-22-r2' } })).toMatchObject({ outcome: 'recorded', orderType: 'photographer', dpsVersion: 'dps-2026-12-22-r2' });
     expect(decideAcceptance(photographer)).toMatchObject({ outcome: 'rejected', reason: 'link_versions_missing', orderType: 'photographer' });
     expect(decideAcceptance({ ...photographer, linkMetadata: { ...meta, dps_version: 'dps-2027-01' } })).toMatchObject({ outcome: 'rejected', reason: 'version_not_current' });
   });
@@ -49,6 +49,11 @@ describe('terms acceptance at checkout', () => {
 
   it('never reads marketing permission: a promotions consent changes nothing', () => {
     expect(decideAcceptance({ ...base, customFields: [...dropdown('direct'), { key: 'marketing', dropdown: { value: 'yes' } }] })).toMatchObject({ outcome: 'recorded' });
+  });
+
+  it('does not treat superseded draft versions as acceptance of the corrected drafts', () => {
+    expect(decideAcceptance({ ...base, linkMetadata: { terms_version: 'terms-2026-12-22-r2', privacy_version: 'privacy-2026-12-22-r2' } })).toMatchObject({ outcome: 'rejected', reason: 'version_not_current' });
+    expect(decideAcceptance({ ...base, customFields: dropdown('photographer'), linkMetadata: { ...meta, dps_version: 'dps-2026-12-22' } })).toMatchObject({ outcome: 'rejected', reason: 'version_not_current' });
   });
 });
 

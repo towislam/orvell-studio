@@ -50,4 +50,21 @@ describe('Privacy Policy', () => {
   it('makes no claim about how Anthropic trains, stores or hosts', () => {
     expect(text).not.toMatch(/train|zero data retention|SOC 2|ISO 27001|data cent|United States/i);
   });
+
+  it('separates direct-customer lawful basis from photographer instructions without inventing a basis', () => {
+    expect(text).toContain("processing the customer's own personal data is objectively necessary");
+    expect(text).toContain('does not provide a contract basis for processing other people depicted');
+    expect(text).toContain('has not yet been confirmed for this draft');
+    expect(text).toContain('we do not assume consent or legitimate interests applies');
+    expect(text).toContain('The controller, whether the photographer or its client, is responsible');
+    expect(text).toContain('not consent under data protection law and not, by itself, a lawful basis');
+  });
+
+  it('does not represent Anthropic account contracts, retention or transfer safeguards as verified', () => {
+    expect(text).toContain('the intended role for Anthropic in that processing is sub-processor');
+    expect(text).toContain('does not confirm that those arrangements have been verified or are in force for our account');
+    expect(text).toContain("Anthropic's retention and deletion arrangements for the account and service used by ORVELL Studio have not been verified");
+    expect(text).toContain('They must be confirmed before a restricted transfer takes place');
+    expect(text).not.toContain('under its own terms and its data protection arrangements with us');
+  });
 });
