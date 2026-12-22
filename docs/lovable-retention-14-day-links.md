@@ -1,6 +1,9 @@
 # Lovable handover: 14-day download links (database part)
 
-**Status:** prepared 22 December 2026. **Not applied.** Database changes go through Lovable; nobody hand-writes
+**Status:** applied by Lovable on 22 December 2026 as `drizzle/migrations/0024_download_link_retention_14_days.sql`
+(identical to the SQL file here; 14-day rule from 2026-12-22 00:39:43 UTC; read-only checks V1, V2 and V4–V9 as
+expected, V3 refused to Lovable's read-only role by design; 0 stored links at the time). Kept below for the record.
+**Originally prepared:** 22 December 2026. Database changes go through Lovable; nobody hand-writes
 `drizzle/migrations`. Apply this migration **before** merging PR #5 ("14-day download links"): until it exists
 the database refuses any cleanup cutoff under 90 days, and the account page has no expiry to show.
 
@@ -52,7 +55,7 @@ existing tables, the engine feed function.
 | Admin order page | `order-retention.server.ts`, `order-retention-panel.tsx` | Calls `download_link_protection` and `download_link_expiry`. New label `retention_period` ("within its retention period") added in PR #5. |
 | Engine feed | `engine-api.server.ts` | Attaches `download_link_expiry` as `storage_extended_until` only for orders with a storage extension. Unchanged; with the new rule the value is 14 days + months. |
 | Paid extensions (Stripe webhook) | `record_storage_extension`, `_outcome` | Unchanged; their recorded "expiry before/after" now uses the new rule. |
-| Tests | `src/test/download-link-cleanup.test.ts` | Runs 0020–0022 only, so it keeps passing until Lovable adds 0024. Then update it (section 5). |
+| Tests | `src/test/download-link-cleanup.test.ts` | Loads 0020–0022 and 0024; includes the seven checks from section 5, item 8. |
 
 ## 4. Existing 90-day links
 

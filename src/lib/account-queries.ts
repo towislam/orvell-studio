@@ -8,8 +8,7 @@ export type AccountOrder = Pick<Tables<'orders'>, 'id' | 'order_reference' | 'pa
 export type AccountData = { photographer: Pick<Tables<'photographers'>, 'name' | 'business_name' | 'email'> | null; orders: AccountOrder[] };
 
 async function customerDownloadExpiry(orderId: string): Promise<string | null> {
-  const rpc = supabase.rpc as unknown as (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
-  const { data, error } = await rpc.call(supabase, 'customer_download_expiry', { p_order_id: orderId });
+  const { data, error } = await supabase.rpc('customer_download_expiry', { p_order_id: orderId });
   return !error && typeof data === 'string' && Number.isFinite(Date.parse(data)) ? data : null;
 }
 

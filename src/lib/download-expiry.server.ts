@@ -1,5 +1,4 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
-import { untypedRpc } from '@/lib/untyped-rpc.server';
 
 /**
  * The database's authoritative expiry of a delivery's download link (download_link_expiry: the retention period
@@ -9,7 +8,7 @@ import { untypedRpc } from '@/lib/untyped-rpc.server';
  */
 export async function downloadLinkExpiry(orderId: string, dispatchedAt: string | null): Promise<string | null> {
   if (!dispatchedAt) return null;
-  const { data, error } = await untypedRpc(supabaseAdmin, 'download_link_expiry', { p_order_id: orderId, p_dispatched_at: dispatchedAt });
+  const { data, error } = await supabaseAdmin.rpc('download_link_expiry', { p_order_id: orderId, p_dispatched_at: dispatchedAt });
   if (error || typeof data !== 'string' || !Number.isFinite(Date.parse(data))) throw new Error(`download link expiry lookup failed: ${error?.code ?? 'unexpected answer'}`);
   return new Date(data).toISOString();
 }
