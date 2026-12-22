@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { policyEmail, policySite, type PolicySection } from '@/lib/policy-blocks';
 
 // Other policy pages that this text refers to by name; every mention becomes a link to them.
-export type PolicyCrossLink = { phrase: string; to: '/refund-policy' | '/terms-and-conditions' | '/privacy-policy' };
+export type PolicyCrossLink = { phrase: string; to: '/refund-policy' | '/terms-and-conditions' | '/privacy-policy' | '/data-processing-schedule' };
 type CrossLinks = readonly PolicyCrossLink[];
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

@@ -53,10 +53,8 @@ export function decideAcceptance(input: {
   if (terms !== currentLegalVersion('terms') || privacy !== currentLegalVersion('privacy')) return reject('version_not_current');
   let dps: string | null = null;
   if (orderType === 'photographer') {
-    const current = currentLegalVersion('dps');
-    if (!current) return reject('dps_not_published');
     dps = named('dps_version');
-    if (dps !== current) return reject(dps ? 'version_not_current' : 'link_versions_missing');
+    if (dps !== currentLegalVersion('dps')) return reject(dps ? 'version_not_current' : 'link_versions_missing');
   }
   return { outcome: 'recorded', orderType, termsVersion: terms, privacyVersion: privacy, dpsVersion: dps, acceptedAt: new Date(input.eventCreatedSeconds * 1000).toISOString() };
 }

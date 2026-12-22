@@ -1,4 +1,5 @@
-// The owner's approved Terms & Conditions, word for word. A string is a paragraph (**bold** marks emphasis,
+// The owner's Terms & Conditions, word for word (the AI-assisted sections were drafted on his instruction of
+// 22 December 2026 and await his approval). A string is a paragraph (**bold** marks emphasis,
 // a line break stays a line break), an array is a bulleted list. The package table is built from the pricing catalogue.
 import type { PolicySection, PolicyTable } from './policy-blocks';
 import { packages } from './pricing-catalog';
@@ -58,6 +59,24 @@ export const termsSections: readonly PolicySection[] = [
     "Editing style preferences are interpreted using professional judgement and available reference material.",
     "Exact duplication of another photographer's editing style, proprietary presets or reference gallery is not guaranteed.",
     "Significant changes to the original editing brief after work has started may require additional charges or an agreed revised delivery date.",
+  ] },
+  { title: "AI-Assisted Post-Production", blocks: [
+    "ORVELL Studio uses AI-assisted technology as part of its photography post-production workflow. This includes Claude, an AI model provided by Anthropic.",
+    "AI-assisted technology may assist us with:",
+    ["Photo culling.", "Image assessment.", "Selection recommendations.", "Other relevant tasks within our editing workflow."],
+    "AI-assisted technology supports our work. It does not replace our professional judgement or our responsibility for the services we provide.",
+    "**Human review and approval**",
+    "AI-assisted technology does not independently approve a final gallery or authorise its delivery. Every completed gallery is checked and approved by the owner of ORVELL Studio before it is delivered.",
+    "**Authorisation and objection**",
+    "AI-assisted processing is subject to customer authorisation and to applicable data protection requirements. We use an external AI provider for an order only where the customer has accepted the versions of these Terms & Conditions and our Privacy Policy that describe this processing and, for professional photographers and photography businesses, our Data Processing Schedule.",
+    "Customers may object to AI-assisted processing of their order at any time before editing finishes, through their ORVELL Studio account or by contacting us at hello@orvellstudio.com. Where a customer objects, or where the required acceptance has not been recorded for the order, we will carry out the order without sending its photographs to an external AI provider.",
+    "An objection applies from the time we receive it and cannot reverse processing that has already taken place. Withdrawing an objection does not, on its own, authorise AI-assisted processing.",
+    "**Safeguards and limitations**",
+    ["Customer photographs and project information are processed only to provide the contracted services and for related operational purposes, such as quality control, corrections, customer support and keeping records of the order.", "Original RAW files are not sent to Anthropic through our production workflow. Where AI-assisted processing is used, it works from JPEG copies of the photographs together with relevant project information.", "AI-assisted technology can make mistakes. Its output is treated as assistance and is reviewed as part of our quality control.", "We do not guarantee that AI-assisted technology will be used for any particular order."],
+    "**Responsibilities**",
+    "Customers remain responsible for having the rights, permissions and authority needed to submit their photographs for the services described in these Terms & Conditions, including AI-assisted processing.",
+    "Professional photographers and photography businesses are responsible for giving their own clients any information that data protection law requires about how the photographs are processed.",
+    "Our Privacy Policy explains how personal information is handled in connection with AI-assisted processing.",
   ] },
   { title: "Turnaround Time", blocks: [
     "Our target turnaround time is generally **2–3 working days** after all of the following have been received:",
@@ -127,14 +146,15 @@ export const termsSections: readonly PolicySection[] = [
     "ORVELL Studio processes personal information in accordance with its Privacy Policy and applicable data protection legislation.",
     "Information may include:",
     ["Customer names and contact details.", "Payment and order information.", "Wedding photographs and project files.", "Editing instructions and style preferences.", "Communications relating to customer orders."],
-    "We use third-party service providers to support our operations, including payment processing, secure file transfers, website hosting and order administration.",
+    "We use third-party service providers to support our operations, including payment processing, secure file transfers, AI-assisted post-production, website hosting and order administration.",
+    "Where a professional photographer or photography business submits photographs that contain other people's personal data, our Data Processing Schedule forms part of these Terms & Conditions and applies to that processing. By accepting these Terms & Conditions, those customers also accept the Data Processing Schedule.",
     "Customer information and photographs will be handled for legitimate business purposes connected with providing and administering our services.",
     "We will not use customer photographs for marketing or promotional purposes without appropriate permission.",
     "Customers should consult our Privacy Policy for further information about data processing, retention, security and individual rights.",
   ] },
   { title: "Third-Party Services", blocks: [
     "We use third-party service providers to support our operations, including:",
-    ["**Stripe:** Payment processing.", "**MASV:** Secure file transfers and gallery delivery.", "**Website and cloud infrastructure providers:** Website hosting and order administration."],
+    ["**Stripe:** Payment processing.", "**MASV:** Secure file transfers and gallery delivery.", "**Anthropic:** AI-assisted post-production support, where authorised.", "**Website and cloud infrastructure providers:** Website hosting and order administration."],
     "The availability of third-party services may be affected by circumstances outside our control.",
     "We will take reasonable steps to manage disruptions that affect customer orders.",
   ] },

@@ -4,8 +4,8 @@ import { privacySections } from '@/lib/privacy-policy';
 const text = JSON.stringify(privacySections);
 
 describe('Privacy Policy', () => {
-  it('has all 21 sections', () => {
-    expect(privacySections).toHaveLength(21);
+  it('has all 22 sections', () => {
+    expect(privacySections).toHaveLength(22);
   });
 
   it('keeps the 14-day retention for RAW and edited photographs', () => {
@@ -36,7 +36,18 @@ describe('Privacy Policy', () => {
     expect(text).toContain('https://ico.org.uk/');
   });
 
-  it('never mentions AI or automated editing', () => {
-    expect(text).not.toMatch(/\bAI\b|artificial intelligence|automated/i);
+  it('discloses Anthropic, what is sent, objections and human review', () => {
+    expect(privacySections[7]?.title).toBe('AI-Assisted Processing');
+    expect(text).toContain('Anthropic – AI-assisted post-production support (Claude), where authorised.');
+    expect(text).toContain('JPEG copies of submitted photographs that we are permitted to process in this way.');
+    expect(text).toContain('Original RAW files are not sent to Anthropic through our production workflow.');
+    expect(text).toContain('You can object to AI-assisted processing of your order at any time before editing finishes');
+    expect(text).toContain('Withdrawing an objection does not, on its own, authorise AI-assisted processing.');
+    expect(text).toContain('Every gallery is checked and approved by the owner of ORVELL Studio before delivery.');
+    expect(text).toContain('whose AI services may involve processing outside the United Kingdom');
+  });
+
+  it('makes no claim about how Anthropic trains, stores or hosts', () => {
+    expect(text).not.toMatch(/train|zero data retention|SOC 2|ISO 27001|data cent|United States/i);
   });
 });

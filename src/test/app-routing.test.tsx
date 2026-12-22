@@ -32,4 +32,10 @@ describe("App routing", () => {
 
     expect(router.matchRoutes("/terms-and-conditions").at(-1)?.routeId).toBe("/terms-and-conditions");
   });
+
+  it("serves the Data Processing Schedule at /data-processing-schedule", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+
+    expect(router.matchRoutes("/data-processing-schedule").at(-1)?.routeId).toBe("/data-processing-schedule");
+  });
 });

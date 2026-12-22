@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { termsSections } from '@/lib/terms-and-conditions';
 
 describe('Terms & Conditions', () => {
-  it('has all 22 sections, with Business Identity second', () => {
-    expect(termsSections).toHaveLength(22);
+  it('has all 23 sections, with Business Identity second', () => {
+    expect(termsSections).toHaveLength(23);
     expect(termsSections[1]?.title).toBe('Business Identity');
     expect(JSON.stringify(termsSections[1])).toContain('Tow Islam trading as ORVELL Studio');
     expect(JSON.stringify(termsSections)).not.toMatch(/\b(Ltd|Limited company registered|registered company)\b/i);
@@ -20,7 +20,18 @@ describe('Terms & Conditions', () => {
     ] });
   });
 
-  it('never mentions AI or automated editing', () => {
-    expect(JSON.stringify(termsSections)).not.toMatch(/\bAI\b|artificial intelligence|automated/i);
+  it('discloses AI-assisted post-production with human approval, authorisation and the RAW safeguard', () => {
+    const text = JSON.stringify(termsSections);
+    expect(termsSections[7]?.title).toBe('AI-Assisted Post-Production');
+    expect(text).toContain('This includes Claude, an AI model provided by Anthropic.');
+    expect(text).toContain('AI-assisted technology does not independently approve a final gallery or authorise its delivery.');
+    expect(text).toContain('AI-assisted processing is subject to customer authorisation');
+    expect(text).toContain('Original RAW files are not sent to Anthropic through our production workflow.');
+    expect(text).toContain('Withdrawing an objection does not, on its own, authorise AI-assisted processing.');
+    expect(text).toContain('our Data Processing Schedule forms part of these Terms & Conditions');
+  });
+
+  it('makes no claim about how Anthropic trains, stores or hosts', () => {
+    expect(JSON.stringify(termsSections)).not.toMatch(/train|zero data retention|SOC 2|ISO 27001|data cent/i);
   });
 });

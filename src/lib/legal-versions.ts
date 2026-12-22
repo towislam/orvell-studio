@@ -1,3 +1,4 @@
+import { dpsSections, dpsUpdated } from '@/lib/data-processing-schedule';
 import { privacySections, privacyUpdated } from '@/lib/privacy-policy';
 import { termsSections, termsUpdated } from '@/lib/terms-and-conditions';
 
@@ -6,24 +7,27 @@ import { termsSections, termsUpdated } from '@/lib/terms-and-conditions';
  * legal-versions test pins each current text by SHA-256, so changing the words without a new label fails.
  * A new version gets a new label here, on the Payment Links' metadata and on the page; old labels stay.
  *
- * The Data Processing Schedule (photographer orders) has no approved text yet. Until the owner supplies the
- * legally reviewed wording, `dps` is null and photographer orders cannot get a complete acceptance record: the
- * engine then keeps their photographs local only (it never uses outside AI for them).
+ * The Data Processing Schedule applies to photographer orders: their acceptance is complete only when the
+ * Payment Link's metadata also names the current `dps` label. Without a complete record the engine keeps the
+ * order's photographs local only (it never uses outside AI for them).
+ *
+ * Earlier labels, kept so they are never reused: terms-2026-12-13, privacy-2026-12-13 (first published),
+ * terms-2026-12-22, privacy-2026-12-22 (proprietor identity; no AI wording).
  */
 export const legalVersions = {
-  terms: { label: 'terms-2026-12-22', effective: termsUpdated },
-  privacy: { label: 'privacy-2026-12-22', effective: privacyUpdated },
-  dps: null as { label: string; effective: string } | null,
+  terms: { label: 'terms-2026-12-22-r2', effective: termsUpdated },
+  privacy: { label: 'privacy-2026-12-22-r2', effective: privacyUpdated },
+  dps: { label: 'dps-2026-12-22', effective: dpsUpdated },
 };
 
 export type LegalDocumentKind = 'terms' | 'privacy' | 'dps';
 
-/** The label of the version in force now, or null when there is none (dps until it is approved). */
-export function currentLegalVersion(kind: LegalDocumentKind): string | null {
-  return legalVersions[kind]?.label ?? null;
+/** The label of the version in force now. */
+export function currentLegalVersion(kind: LegalDocumentKind): string {
+  return legalVersions[kind].label;
 }
 
 /** The text a label stands for, as canonical JSON, for the pinning test. */
-export function legalText(kind: 'terms' | 'privacy'): string {
-  return JSON.stringify(kind === 'terms' ? termsSections : privacySections);
+export function legalText(kind: LegalDocumentKind): string {
+  return JSON.stringify(kind === 'terms' ? termsSections : kind === 'privacy' ? privacySections : dpsSections);
 }
