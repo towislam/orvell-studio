@@ -10,7 +10,7 @@ import type { EngineTermsAcceptance, OrderType } from '@/lib/terms-acceptance';
  * "not authorised: keep the photographs local". The acceptance itself stays recorded on the order.
  * Changing a value is a deliberate, versioned code change, pinned by a test; never a runtime setting.
  */
-export const externalAiAuthorisation: Readonly<Record<OrderType, boolean>> = { direct: false, photographer: false };
+export const externalAiAuthorisation: Readonly<Record<OrderType, boolean>> = { direct: true, photographer: false };
 
 /** The acceptance the engine may act on: the record itself when its order type is authorised, otherwise null. */
 export function authorisedAcceptance(acceptance: EngineTermsAcceptance | null, authorisation: Readonly<Record<OrderType, boolean>> = externalAiAuthorisation): EngineTermsAcceptance | null {

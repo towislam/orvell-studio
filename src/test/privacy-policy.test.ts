@@ -54,12 +54,12 @@ describe('Privacy Policy', () => {
     expect(text).not.toMatch(/zero data retention|SOC 2|ISO 27001|data cent|GDPR compliant|fully compliant/i);
   });
 
-  it('separates direct-customer lawful basis from photographer instructions without inventing a basis', () => {
-    expect(text).toContain("processing the customer's own personal data is objectively necessary");
-    expect(text).toContain('does not provide a contract basis for processing other people depicted');
-    expect(text).toContain("We do not send a direct customer's photographs to an external AI provider until we have assessed and documented the lawful basis");
-    expect(text).toContain("Until then, direct customers' orders are completed without external AI processing.");
-    expect(text).toContain('we do not assume consent or legitimate interests applies');
+  it('states the lawful basis for outside AI on direct orders and keeps photographer orders on instructions', () => {
+    expect(text).toContain('For direct customers, ORVELL Studio acts as controller for AI-assisted processing. Our lawful basis is legitimate interests');
+    expect(text).toContain('We do not rely on consent, or on our contract with the customer, for this processing.');
+    expect(text).toContain('giving particular weight to children');
+    expect(text).toContain('Close-up sections, which may include faces, may be sent at full detail.');
+    expect(text).not.toContain("direct customers' orders are completed without external AI processing");
     expect(text).toContain('The controller, whether the photographer or its client, is responsible');
     expect(text).toContain('not consent under data protection law and not, by itself, a lawful basis');
   });

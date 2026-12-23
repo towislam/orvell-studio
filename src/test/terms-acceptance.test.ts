@@ -6,25 +6,25 @@ import { externalAiAuthorisation } from '@/lib/external-ai-authorisation';
 import { toEngineOrder } from '@/lib/engine-order-feed';
 
 const dropdown = (value: string) => [{ key: 'ordertype', type: 'dropdown', dropdown: { value } }];
-const meta = { terms_version: 'terms-2026-12-22-r3', privacy_version: 'privacy-2026-12-22-r4' };
+const meta = { terms_version: 'terms-2026-12-22-r3', privacy_version: 'privacy-2026-12-23-r5' };
 const base = { consentTermsOfService: 'accepted', customFields: dropdown('direct'), linkMetadata: meta, eventCreatedSeconds: 1_800_000_000 };
 
 describe('legal document versions', () => {
   it('pins every current text: changing the words needs a new version label', () => {
     const sha = (text: string) => createHash('sha256').update(text).digest('hex');
     expect({ label: legalVersions.terms.label, sha: sha(legalText('terms')) }).toEqual({ label: 'terms-2026-12-22-r3', sha: 'd67ff719ac899a439273ef3eccf1c25b8d4bf2f83d766ef5e92eea226abdeee3' });
-    expect({ label: legalVersions.privacy.label, sha: sha(legalText('privacy')) }).toEqual({ label: 'privacy-2026-12-22-r4', sha: 'e661e1a537b39b2e1a8809e06772b7a9836461f6cff9f59e7a4dc36d00d27746' });
+    expect({ label: legalVersions.privacy.label, sha: sha(legalText('privacy')) }).toEqual({ label: 'privacy-2026-12-23-r5', sha: 'e98275eac69155f1db7a65cf53e11f602d7f1b2c27ccd6141f6a0aa9cc2ddf03' });
     expect({ label: legalVersions.dps.label, sha: sha(legalText('dps')) }).toEqual({ label: 'dps-2026-12-22-r3', sha: 'f080fb712fcbf6d1acc3e13afae4d8d01474d7104595aaacc51a399fddccd2b1' });
     // Every document has its own label, and none reuses a label that named an earlier text.
     const labels = [legalVersions.terms.label, legalVersions.privacy.label, legalVersions.dps.label];
     expect(new Set(labels).size).toBe(3);
-    for (const old of ['terms-2026-12-13', 'privacy-2026-12-13', 'terms-2026-12-22', 'privacy-2026-12-22', 'terms-2026-12-22-r2', 'privacy-2026-12-22-r2', 'dps-2026-12-22', 'privacy-2026-12-22-r3', 'dps-2026-12-22-r2']) expect(labels).not.toContain(old);
+    for (const old of ['terms-2026-12-13', 'privacy-2026-12-13', 'terms-2026-12-22', 'privacy-2026-12-22', 'terms-2026-12-22-r2', 'privacy-2026-12-22-r2', 'dps-2026-12-22', 'privacy-2026-12-22-r3', 'privacy-2026-12-22-r4', 'dps-2026-12-22-r2']) expect(labels).not.toContain(old);
   });
 });
 
 describe('terms acceptance at checkout', () => {
   it('records a direct order with the current versions at Stripe’s event time', () => {
-    expect(decideAcceptance(base)).toEqual({ outcome: 'recorded', orderType: 'direct', termsVersion: 'terms-2026-12-22-r3', privacyVersion: 'privacy-2026-12-22-r4', dpsVersion: null, acceptedAt: new Date(1_800_000_000_000).toISOString() });
+    expect(decideAcceptance(base)).toEqual({ outcome: 'recorded', orderType: 'direct', termsVersion: 'terms-2026-12-22-r3', privacyVersion: 'privacy-2026-12-23-r5', dpsVersion: null, acceptedAt: new Date(1_800_000_000_000).toISOString() });
   });
 
   it('rejects, without blocking the order, when anything is missing or doubtful', () => {
@@ -61,12 +61,12 @@ describe('terms acceptance at checkout', () => {
 describe('outside AI authorisation gate', () => {
   const accepted = { acceptance_order_type: 'direct', acceptance_customer_id: '7a1c0000-0000-4000-8000-000000000009', order_reference: 'ORV-2027-0001', terms_version: 't', privacy_version: 'p', dps_version: null, terms_accepted_at: '2027-01-05T14:03:22.000Z' };
 
-  it('is closed for both order types until the owner signs off (changing this is a deliberate decision)', () => {
-    expect(externalAiAuthorisation).toEqual({ direct: false, photographer: false });
+  it('is open for direct orders only; photographer orders stay closed until the owner signs off', () => {
+    expect(externalAiAuthorisation).toEqual({ direct: true, photographer: false });
   });
 
   it('withholds a complete acceptance from the engine while its order type is not authorised', () => {
-    expect(toEngineOrder(accepted)['terms_acceptance']).toBeNull();
+    expect(toEngineOrder({ ...accepted, acceptance_order_type: 'photographer', dps_version: 'd' })['terms_acceptance']).toBeNull();
     expect(toEngineOrder(accepted, { direct: false, photographer: true })['terms_acceptance']).toBeNull();
     expect(toEngineOrder({ ...accepted, acceptance_order_type: 'photographer', dps_version: 'd' }, { direct: true, photographer: false })['terms_acceptance']).toBeNull();
   });

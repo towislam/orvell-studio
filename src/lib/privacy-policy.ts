@@ -3,7 +3,7 @@
 // as Tow Islam, trading as ORVELL Studio, with the business address he confirmed on 22 December 2026.
 import type { PolicySection } from './policy-blocks';
 
-export const privacyUpdated = "22 December 2026";
+export const privacyUpdated = "23 December 2026";
 export const privacySections: readonly PolicySection[] = [
   { title: "Introduction", blocks: [
     "ORVELL Studio respects your privacy and is committed to protecting your personal information.",
@@ -49,7 +49,7 @@ export const privacySections: readonly PolicySection[] = [
     "**Legal obligation**",
     "We may retain and process certain information to meet legal, accounting, tax and regulatory requirements.",
     "**Legitimate interests**",
-    "We may process information where necessary for legitimate business interests, such as responding to enquiries, maintaining business records, improving service security and preventing fraud, provided these interests do not override your rights.",
+    "We may process information where necessary for legitimate business interests, such as responding to enquiries, maintaining business records, improving service security, preventing fraud and using AI-assisted technology on direct customers' orders as described in the AI-Assisted Processing section, provided these interests do not override your rights.",
     "**Consent**",
     "Where consent is required, such as for certain optional cookies or marketing communications, we will request it. You may withdraw consent at any time.",
   ] },
@@ -70,14 +70,16 @@ export const privacySections: readonly PolicySection[] = [
   { title: "AI-Assisted Processing", blocks: [
     "ORVELL Studio uses AI-assisted technology in its photography post-production workflow. We use Claude, an AI model provided by Anthropic. Anthropic is an external AI service provider to ORVELL Studio.",
     "**What it is used for**",
-    ["Culling assistance.", "Image assessment.", "Selection recommendations.", "Support for our editing workflow."],
+    ["Culling assistance.", "Image assessment.", "Selection recommendations.", "Support for our editing workflow, including decisions about exposure, colour and skin tone."],
     "**What information may be processed**",
     ["JPEG copies of submitted photographs that we are permitted to process in this way. These may include identifiable images of customers, guests and other individuals.", "Relevant project information, such as the editing style preferences and editing instructions for the order."],
     "Original RAW files are not sent to Anthropic through our production workflow.",
     "**Authorisation, lawful basis and objections**",
     "We use an external AI provider for an order only where acceptance of the current versions of our Terms & Conditions and this Privacy Policy and, for professional photographers and photography businesses, our Data Processing Schedule has been recorded for that order through our checkout acceptance mechanism.",
     "Recorded acceptance is a contractual authorisation requirement, not consent under data protection law and not, by itself, a lawful basis for processing personal data.",
-    "For direct customers, ORVELL Studio acts as controller for AI-assisted processing. The contract basis is available only where processing the customer's own personal data is objectively necessary to perform our contract with that customer; placing an order does not make every use of AI necessary, and that contract does not provide a contract basis for processing other people depicted in the photographs. We do not send a direct customer's photographs to an external AI provider until we have assessed and documented the lawful basis for that processing, including for the other people depicted, and have updated this policy to state it; we do not assume consent or legitimate interests applies. Until then, direct customers' orders are completed without external AI processing. Any additional condition required for special category data must also be established.",
+    "For direct customers, ORVELL Studio acts as controller for AI-assisted processing. Our lawful basis is legitimate interests: our interest, and our customers', in selecting and editing large wedding collections consistently and in good time. This covers everyone shown in the photographs, including the customer, guests and children. We do not rely on consent, or on our contract with the customer, for this processing.",
+    "We have assessed that interest against the interests and rights of the people shown, giving particular weight to children. We send JPEG copies with embedded metadata removed, and we do not include customer names or order numbers. We do not use AI to identify anyone or to infer characteristics such as religion, ethnic origin or health. You can ask us for a summary of our assessment.",
+    "Whole photographs are normally reduced to about 2,000 pixels or less on the longest side. Close-up sections, which may include faces, may be sent at full detail.",
     "Where we process photographs on a professional photographer's behalf, we act on documented instructions under the Data Processing Schedule. The controller, whether the photographer or its client, is responsible for establishing and documenting the lawful basis and any additional conditions for that processing. The photographer must have authority to give us those instructions. Acceptance of our documents does not establish the controller's lawful basis or replace its obligations to the people depicted. Our separate processing as controller for our own business records is described in the Our Lawful Bases for Processing section.",
     "You can object to AI-assisted processing of your order at any time before editing finishes, in your ORVELL Studio account or by contacting us at hello@orvellstudio.com. If you object, we will complete your order without sending its photographs to an external AI provider.",
     "We keep a record of objections and of any withdrawal of an objection. An objection applies from the time we receive it and cannot reverse processing that has already taken place. Withdrawing an objection does not, on its own, authorise AI-assisted processing.",
@@ -196,6 +198,6 @@ export const privacySections: readonly PolicySection[] = [
     "If you are unhappy with how we have handled your personal information, please contact us first so that we can try to resolve your concern.",
     "You also have the right to complain to the UK's Information Commissioner's Office (ICO).",
     "Website: https://ico.org.uk/\nTelephone: 0303 123 1113",
-    "Information Commissioner's Office\nWycliffe House\nWater Lane\nWilmslow\nCheshire\nSK9 5AF",
+    "Information Commissioner's Office\n4th Floor, No. 3 Circle Square\n5 Hawkshaw Street\nManchester\nM1 7BL",
   ] },
 ];
