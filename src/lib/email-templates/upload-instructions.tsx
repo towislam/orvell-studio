@@ -37,7 +37,7 @@ const UploadInstructions = ({ name, orderReference, packageName, photographs, up
         <Rule />
         <Heading as="h2" style={h2}>How to upload</Heading>
         <Step n={1}>Open your personal upload page using the button above. The link belongs to this order only, so your order reference is attached automatically. No MASV account is needed.</Step>
-        <Step n={2}>Complete the project information form: your wedding date, project name, editing preferences and any special editing instructions.</Step>
+        <Step n={2}>Complete the project information form: your wedding date, project name and editing style. Editing preferences and special instructions are optional.</Step>
         <Step n={3}>Add your original photographs for this order. You can select individual files or a whole folder.</Step>
         <Step n={4}>Start the upload and keep the page open until it confirms that your photographs have been received. Large uploads can take some time, depending on your connection.</Step>
         <Text style={p}>If your upload is interrupted, open the same link again and start it again. The link can be used for one completed upload{expiresOn ? ` and is valid until ${expiresOn}` : ''}; if you need a new one, reply to this email.</Text>
