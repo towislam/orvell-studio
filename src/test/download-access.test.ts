@@ -39,10 +39,10 @@ describe('tracked download page', () => {
     expect(w.opens).toEqual([]);
   });
 
-  it('records the open, not a download, and hands back the MASV address', async () => {
+  it('records the open, not a download, and gives the server the MASV address', async () => {
     const { token, w, deps } = await world();
-    expect(await openDownloadAccess(token, deps, NOW)).toEqual({ outcome: 'redirect', url: MASV });
-    expect(await openDownloadAccess(token, deps, NOW)).toEqual({ outcome: 'redirect', url: MASV });
+    expect(await openDownloadAccess(token, deps, NOW)).toEqual({ outcome: 'open', url: MASV });
+    expect(await openDownloadAccess(token, deps, NOW)).toEqual({ outcome: 'open', url: MASV });
     expect(w.opens).toHaveLength(2);
     expect(w.stored).toBe(true);
   });
@@ -85,7 +85,7 @@ describe('expired or superseded link opened while the order is protected', () =>
 
   it('never asks about protection for a link that is still valid', async () => {
     const live = await world({}, 'dispute');
-    expect(await openDownloadAccess(live.token, live.deps, NOW)).toEqual({ outcome: 'redirect', url: MASV });
+    expect(await openDownloadAccess(live.token, live.deps, NOW)).toEqual({ outcome: 'open', url: MASV });
     expect(live.w.stored).toBe(true);
   });
 });
@@ -102,7 +102,7 @@ describe('download link expiry (14-day retention, paid extensions)', () => {
 
   it('follows the database expiry, so a paid extension keeps the link working past 14 days', async () => {
     const extended = await world({ dispatchedAt: '2027-02-01T10:00:00Z', expiresAt: '2027-05-15T10:00:00Z' });
-    expect(await openDownloadAccess(extended.token, extended.deps, new Date('2027-04-01T10:00:00Z'))).toEqual({ outcome: 'redirect', url: MASV });
+    expect(await openDownloadAccess(extended.token, extended.deps, new Date('2027-04-01T10:00:00Z'))).toEqual({ outcome: 'open', url: MASV });
     expect(await describeDownloadAccess(extended.token, extended.deps, new Date('2027-05-15T10:00:01Z'))).toBe('expired');
   });
 
