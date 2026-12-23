@@ -96,6 +96,17 @@ export function createEngineDeps(): EngineDeps {
       // page until its keep period ends or the delivery is superseded (owner decision, 21 Dec 2026).
       return rpcResult(data, error, 'download');
     },
+    async advanceWorkflow({ orderId, from, to }) {
+      // The current stage is part of the condition, so a later stage is never moved back.
+      const { data, error } = await supabaseAdmin.from('orders').update({ workflow_status: to }).eq('id', orderId).in('workflow_status', from).select('id');
+      if (error) throw new Error(`progress update failed: ${error.code}`);
+      return data.length > 0;
+    },
+    async loadWorkflowStatus(orderId) {
+      const { data, error } = await supabaseAdmin.from('orders').select('workflow_status').eq('id', orderId).maybeSingle();
+      if (error) throw new Error(`order lookup failed: ${error.code}`);
+      return data?.workflow_status ?? null;
+    },
     async recordDownloadLink(input) {
       const secret = process.env['DELIVERY_SIGNING_PRIVATE_KEY'];
       if (!secret) throw new Error('download link storage is not configured');

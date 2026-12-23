@@ -4,7 +4,7 @@ import type { WorkflowStatus } from '@/lib/order-workflow';
 import { isMasvDownloadUrl } from '@/lib/download-link';
 import { authenticateEngineRequest, ENGINE_MAX_BODY_BYTES, ENGINE_PREFIX, splitRawUrl, type EngineRequest } from '@/lib/engine-auth';
 
-// Rules for the production engine API: the seven routes of the engine's contract and the download-link handoff. Pure: the database and
+// Rules for the production engine API: the seven routes of the engine's contract, the download-link handoff and progress reports. Pure: the database and
 // keys are supplied by the caller so the rules can be tested.
 // The engine can read orders, stage a delivery, acknowledge the owner's decision and report what MASV did.
 // It has no way to approve a delivery.
@@ -38,6 +38,9 @@ export type EngineDeps = {
   recordDecisionOutcome: (input: { orderId: string; deliveryVersion: string; nonce: string | null; outcome: string; reason: string | null }) => Promise<RpcResult>;
   loadDelivery: (orderId: string, deliveryVersion: string) => Promise<{ status: string; masvPackageId: string | null } | null>;
   markDispatched: (input: { orderId: string; deliveryVersion: string; approvalNonce: string; manifestChecksum: string; masvPackageId: string; masvTransferId: string | null }) => Promise<RpcResult>;
+  /** Moves an order on to a production stage, forward only: true when it moved. Never reaches quality control or later. */
+  advanceWorkflow: (input: { orderId: string; from: WorkflowStatus[]; to: WorkflowStatus }) => Promise<boolean>;
+  loadWorkflowStatus: (orderId: string) => Promise<WorkflowStatus | null>;
   markDownloaded: (input: { orderId: string; deliveryVersion: string; masvPackageId: string; evidence: unknown }) => Promise<RpcResult>;
   /** Stores the download link encrypted. The address goes nowhere else: not into answers, logs or stored responses. */
   recordDownloadLink: (input: { orderId: string; deliveryVersion: string; masvPackageId: string; linkId: string; downloadUrl: string }) => Promise<RpcResult>;
@@ -62,7 +65,7 @@ const CHECKSUM = /^[0-9a-f]{64}$/;
 const VERSION = /^[1-9]\d{0,8}$/;
 const MASV_ID = /^[A-Za-z0-9_-]{1,200}$/;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/;
-const ORDER_ROUTE = new RegExp(`^${ENGINE_PREFIX}/orders/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/(contact|deliveries/stage|deliveries/decision-outcome|deliveries/dispatched|deliveries/downloaded|deliveries/download-link)$`);
+const ORDER_ROUTE = new RegExp(`^${ENGINE_PREFIX}/orders/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/(contact|deliveries/stage|deliveries/decision-outcome|deliveries/dispatched|deliveries/downloaded|deliveries/download-link|progress)$`);
 // The website's order statuses as the engine names them. Only the upload stage is named differently
 // (the engine's "awaiting_upload"); every other status, including delivered and completed, is the same word.
 // The website's own statuses and workflow are unchanged; this only translates what the engine reads.
@@ -79,6 +82,13 @@ export const ENGINE_WORKFLOW_STATUS: Record<WorkflowStatus, string> = {
 export const toEngineWorkflowStatus = (status: unknown): unknown =>
   typeof status === 'string' && Object.hasOwn(ENGINE_WORKFLOW_STATUS, status) ? ENGINE_WORKFLOW_STATUS[status as WorkflowStatus] : status;
 
+// The two stages only the engine knows about, and the stages each may follow. Quality control and everything after
+// it still come from the delivery itself (database trigger), so a progress report can never skip the owner's check.
+export const PROGRESS_STAGES: Record<string, WorkflowStatus[]> = {
+  awaiting_editing: ['files_received'],
+  editing_in_progress: ['files_received', 'awaiting_editing'],
+};
+const PROGRESS_FIELDS = ['order_reference', 'stage'];
 const LINK_FIELDS = ['delivery_version', 'masv_package_id', 'link_id', 'download_url'];
 const STAGE_FIELDS = ['order_reference', 'recipient_email', 'delivery_version', 'photo_count', 'manifest_checksum', 'qc'];
 
@@ -169,6 +179,18 @@ export async function handleEngineRequest(request: EngineRequest, deps: EngineDe
     return reply(stored.status, stored.body, endpoint, outcome, orderId, !first, effect);
   };
   if (!order) return finish(404, { error: 'order_not_found' });
+
+  if (endpoint === 'progress') {
+    const stage = text(json['stage']);
+    const from = stage !== null && Object.hasOwn(PROGRESS_STAGES, stage) ? PROGRESS_STAGES[stage] : undefined;
+    if (Object.keys(json).some((key) => !PROGRESS_FIELDS.includes(key)) || !from) return finish(400, { error: 'invalid_body' });
+    if (text(json['order_reference']) !== order.orderReference) return finish(409, { outcome: 'order_mismatch' });
+    if (!isProductionOrder({ payment_status: order.paymentStatus, stripe_payment_reference: order.paymentReference })) return reply(409, { outcome: 'not_paid' }, endpoint, 'not_paid', orderId);
+    if (await deps.advanceWorkflow({ orderId, from, to: stage as WorkflowStatus })) return finish(200, { outcome: 'updated' });
+    // Not saved under the key: the upload may be confirmed a moment later, and the engine then asks again.
+    if ((await deps.loadWorkflowStatus(orderId)) === 'awaiting_file_upload') return reply(409, { outcome: 'upload_not_confirmed' }, endpoint, 'upload_not_confirmed', orderId);
+    return finish(200, { outcome: 'already_there' });
+  }
 
   const deliveryVersion = text(json['delivery_version']);
 

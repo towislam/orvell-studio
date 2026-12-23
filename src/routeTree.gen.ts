@@ -47,6 +47,7 @@ import { Route as ApiPublicEngineV1SplatRouteImport } from './routes/api/public/
 import { Route as ApiPublicEngineV1DeliveriesPendingApprovalRouteImport } from './routes/api/public/engine/v1/deliveries/pending-approval'
 import { Route as ApiPublicEngineV1OrdersChangesRouteImport } from './routes/api/public/engine/v1/orders/changes'
 import { Route as ApiPublicEngineV1OrdersIdContactRouteImport } from './routes/api/public/engine/v1/orders/$id/contact'
+import { Route as ApiPublicEngineV1OrdersIdProgressRouteImport } from './routes/api/public/engine/v1/orders/$id/progress'
 import { Route as ApiPublicEngineV1OrdersIdDeliveriesDecisionOutcomeRouteImport } from './routes/api/public/engine/v1/orders/$id/deliveries/decision-outcome'
 import { Route as ApiPublicEngineV1OrdersIdDeliveriesDispatchedRouteImport } from './routes/api/public/engine/v1/orders/$id/deliveries/dispatched'
 import { Route as ApiPublicEngineV1OrdersIdDeliveriesDownloadLinkRouteImport } from './routes/api/public/engine/v1/orders/$id/deliveries/download-link'
@@ -259,6 +260,12 @@ const ApiPublicEngineV1OrdersIdContactRoute =
     path: '/api/public/engine/v1/orders/$id/contact',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicEngineV1OrdersIdProgressRoute =
+  ApiPublicEngineV1OrdersIdProgressRouteImport.update({
+    id: '/api/public/engine/v1/orders/$id/progress',
+    path: '/api/public/engine/v1/orders/$id/progress',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicEngineV1OrdersIdDeliveriesDecisionOutcomeRoute =
   ApiPublicEngineV1OrdersIdDeliveriesDecisionOutcomeRouteImport.update({
     id: '/api/public/engine/v1/orders/$id/deliveries/decision-outcome',
@@ -328,6 +335,7 @@ export interface FileRoutesByFullPath {
   '/api/public/engine/v1/deliveries/pending-approval': typeof ApiPublicEngineV1DeliveriesPendingApprovalRoute
   '/api/public/engine/v1/orders/changes': typeof ApiPublicEngineV1OrdersChangesRoute
   '/api/public/engine/v1/orders/$id/contact': typeof ApiPublicEngineV1OrdersIdContactRoute
+  '/api/public/engine/v1/orders/$id/progress': typeof ApiPublicEngineV1OrdersIdProgressRoute
   '/api/public/engine/v1/orders/$id/deliveries/decision-outcome': typeof ApiPublicEngineV1OrdersIdDeliveriesDecisionOutcomeRoute
   '/api/public/engine/v1/orders/$id/deliveries/dispatched': typeof ApiPublicEngineV1OrdersIdDeliveriesDispatchedRoute
   '/api/public/engine/v1/orders/$id/deliveries/download-link': typeof ApiPublicEngineV1OrdersIdDeliveriesDownloadLinkRoute
@@ -371,6 +379,7 @@ export interface FileRoutesByTo {
   '/api/public/engine/v1/deliveries/pending-approval': typeof ApiPublicEngineV1DeliveriesPendingApprovalRoute
   '/api/public/engine/v1/orders/changes': typeof ApiPublicEngineV1OrdersChangesRoute
   '/api/public/engine/v1/orders/$id/contact': typeof ApiPublicEngineV1OrdersIdContactRoute
+  '/api/public/engine/v1/orders/$id/progress': typeof ApiPublicEngineV1OrdersIdProgressRoute
   '/api/public/engine/v1/orders/$id/deliveries/decision-outcome': typeof ApiPublicEngineV1OrdersIdDeliveriesDecisionOutcomeRoute
   '/api/public/engine/v1/orders/$id/deliveries/dispatched': typeof ApiPublicEngineV1OrdersIdDeliveriesDispatchedRoute
   '/api/public/engine/v1/orders/$id/deliveries/download-link': typeof ApiPublicEngineV1OrdersIdDeliveriesDownloadLinkRoute
@@ -417,6 +426,7 @@ export interface FileRoutesById {
   '/api/public/engine/v1/deliveries/pending-approval': typeof ApiPublicEngineV1DeliveriesPendingApprovalRoute
   '/api/public/engine/v1/orders/changes': typeof ApiPublicEngineV1OrdersChangesRoute
   '/api/public/engine/v1/orders/$id/contact': typeof ApiPublicEngineV1OrdersIdContactRoute
+  '/api/public/engine/v1/orders/$id/progress': typeof ApiPublicEngineV1OrdersIdProgressRoute
   '/api/public/engine/v1/orders/$id/deliveries/decision-outcome': typeof ApiPublicEngineV1OrdersIdDeliveriesDecisionOutcomeRoute
   '/api/public/engine/v1/orders/$id/deliveries/dispatched': typeof ApiPublicEngineV1OrdersIdDeliveriesDispatchedRoute
   '/api/public/engine/v1/orders/$id/deliveries/download-link': typeof ApiPublicEngineV1OrdersIdDeliveriesDownloadLinkRoute
@@ -463,6 +473,7 @@ export interface FileRouteTypes {
     | '/api/public/engine/v1/deliveries/pending-approval'
     | '/api/public/engine/v1/orders/changes'
     | '/api/public/engine/v1/orders/$id/contact'
+    | '/api/public/engine/v1/orders/$id/progress'
     | '/api/public/engine/v1/orders/$id/deliveries/decision-outcome'
     | '/api/public/engine/v1/orders/$id/deliveries/dispatched'
     | '/api/public/engine/v1/orders/$id/deliveries/download-link'
@@ -506,6 +517,7 @@ export interface FileRouteTypes {
     | '/api/public/engine/v1/deliveries/pending-approval'
     | '/api/public/engine/v1/orders/changes'
     | '/api/public/engine/v1/orders/$id/contact'
+    | '/api/public/engine/v1/orders/$id/progress'
     | '/api/public/engine/v1/orders/$id/deliveries/decision-outcome'
     | '/api/public/engine/v1/orders/$id/deliveries/dispatched'
     | '/api/public/engine/v1/orders/$id/deliveries/download-link'
@@ -551,6 +563,7 @@ export interface FileRouteTypes {
     | '/api/public/engine/v1/deliveries/pending-approval'
     | '/api/public/engine/v1/orders/changes'
     | '/api/public/engine/v1/orders/$id/contact'
+    | '/api/public/engine/v1/orders/$id/progress'
     | '/api/public/engine/v1/orders/$id/deliveries/decision-outcome'
     | '/api/public/engine/v1/orders/$id/deliveries/dispatched'
     | '/api/public/engine/v1/orders/$id/deliveries/download-link'
@@ -582,6 +595,7 @@ export interface RootRouteChildren {
   ApiPublicEngineV1DeliveriesPendingApprovalRoute: typeof ApiPublicEngineV1DeliveriesPendingApprovalRoute
   ApiPublicEngineV1OrdersChangesRoute: typeof ApiPublicEngineV1OrdersChangesRoute
   ApiPublicEngineV1OrdersIdContactRoute: typeof ApiPublicEngineV1OrdersIdContactRoute
+  ApiPublicEngineV1OrdersIdProgressRoute: typeof ApiPublicEngineV1OrdersIdProgressRoute
   ApiPublicEngineV1OrdersIdDeliveriesDecisionOutcomeRoute: typeof ApiPublicEngineV1OrdersIdDeliveriesDecisionOutcomeRoute
   ApiPublicEngineV1OrdersIdDeliveriesDispatchedRoute: typeof ApiPublicEngineV1OrdersIdDeliveriesDispatchedRoute
   ApiPublicEngineV1OrdersIdDeliveriesDownloadLinkRoute: typeof ApiPublicEngineV1OrdersIdDeliveriesDownloadLinkRoute
@@ -857,6 +871,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicEngineV1OrdersIdContactRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/engine/v1/orders/$id/progress': {
+      id: '/api/public/engine/v1/orders/$id/progress'
+      path: '/api/public/engine/v1/orders/$id/progress'
+      fullPath: '/api/public/engine/v1/orders/$id/progress'
+      preLoaderRoute: typeof ApiPublicEngineV1OrdersIdProgressRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/engine/v1/orders/$id/deliveries/decision-outcome': {
       id: '/api/public/engine/v1/orders/$id/deliveries/decision-outcome'
       path: '/api/public/engine/v1/orders/$id/deliveries/decision-outcome'
@@ -972,6 +993,8 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicEngineV1DeliveriesPendingApprovalRoute,
   ApiPublicEngineV1OrdersChangesRoute: ApiPublicEngineV1OrdersChangesRoute,
   ApiPublicEngineV1OrdersIdContactRoute: ApiPublicEngineV1OrdersIdContactRoute,
+  ApiPublicEngineV1OrdersIdProgressRoute:
+    ApiPublicEngineV1OrdersIdProgressRoute,
   ApiPublicEngineV1OrdersIdDeliveriesDecisionOutcomeRoute:
     ApiPublicEngineV1OrdersIdDeliveriesDecisionOutcomeRoute,
   ApiPublicEngineV1OrdersIdDeliveriesDispatchedRoute:

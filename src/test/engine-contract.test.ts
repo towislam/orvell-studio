@@ -64,6 +64,7 @@ function world() {
     [UNPAID, { orderReference: 'ORV-2026-7303', paymentStatus: 'pending', paymentReference: null, email: 'unpaid@example.com' }],
   ]);
   const deliveries: Delivery[] = [];
+  const workflow = new Map<string, string>([[PAID, 'files_received'], [UNPAID, 'files_received']]);
   const nonces = new Set<string>();
   const stored = new Map<string, StoredResponse>();
   const calls: string[] = [];
@@ -99,6 +100,8 @@ function world() {
       item.status = 'dispatched'; item.packageId = input.masvPackageId;
       return { outcome: 'dispatched' };
     },
+    advanceWorkflow: async ({ orderId, from, to }) => (from as string[]).includes(workflow.get(orderId) ?? '') && Boolean(workflow.set(orderId, to)),
+    loadWorkflowStatus: async (id) => (workflow.get(id) ?? null) as Awaited<ReturnType<EngineDeps['loadWorkflowStatus']>>,
     recordDownloadLink: async (input) => {
       calls.push('link');
       const item = find(input.deliveryVersion);
@@ -121,7 +124,7 @@ function world() {
     const result = await handleEngineRequest({ method, url: `${HOST}${path}`, secure: true, header: (name) => headers[name.toLowerCase()] ?? null, rawBody: new TextEncoder().encode(raw) }, deps);
     return { status: result.status, body: result.body, effect: result.effect, nonce: result.nonce, path: result.path };
   };
-  return { send, deliveries, calls, find, stored };
+  return { send, deliveries, calls, find, stored, workflow };
 }
 const stageBody = (over: Record<string, unknown> = {}) => ({ order_reference: 'ORV-2026-7302', recipient_email: 'emma@example.com', delivery_version: '1', photo_count: 300, manifest_checksum: SUM, qc: { result: 'PASS', warnings: 0 }, ...over });
 const idem = (n: number) => `00000000-0000-5000-8000-00000000000${n}`;
@@ -316,5 +319,42 @@ describe('Download link storage', () => {
   it('accepts only https addresses on MASV hosts', () => {
     expect(isMasvDownloadUrl(URL_SECRET)).toBe(true);
     for (const bad of ['https://example.com/x', 'https://massive.io.example.com/x', 'ftp://get.massive.io/x', 'https://get.massive.io:8443/x', 'https://get.massive.io/a b', '', null]) expect(isMasvDownloadUrl(bad)).toBe(false);
+  });
+});
+
+describe('Production progress', () => {
+  const route = `orders/${PAID}/progress`;
+  const report = (stage: string, over: Record<string, unknown> = {}) => ({ order_reference: 'ORV-2026-7302', stage, ...over });
+  it('moves the order through awaiting editing to editing in progress', async () => {
+    const { send, workflow } = world();
+    expect(await send('POST', route, report('awaiting_editing'), { idem: idem(1) })).toMatchObject({ status: 200, body: { outcome: 'updated' } });
+    expect(workflow.get(PAID)).toBe('awaiting_editing');
+    expect(await send('POST', route, report('editing_in_progress'), { idem: idem(2) })).toMatchObject({ status: 200, body: { outcome: 'updated' } });
+    expect(workflow.get(PAID)).toBe('editing_in_progress');
+  });
+  it.each(['editing_in_progress', 'quality_control', 'ready_for_delivery', 'delivered', 'completed'])('never moves an order back from %s', async (now) => {
+    const { send, workflow } = world();
+    workflow.set(PAID, now);
+    expect(await send('POST', route, report('awaiting_editing'), { idem: idem(1) })).toMatchObject({ status: 200, body: { outcome: 'already_there' } });
+    expect(workflow.get(PAID)).toBe(now);
+  });
+  it.each(['quality_control', 'ready_for_delivery', 'delivered', 'completed', 'files_received', 'constructor'])('cannot be used to set %s', async (stage) => {
+    const { send, workflow } = world();
+    expect((await send('POST', route, report(stage), { idem: idem(1) })).status).toBe(400);
+    expect(workflow.get(PAID)).toBe('files_received');
+  });
+  it('waits for a confirmed upload, then accepts the same report', async () => {
+    const { send, workflow } = world();
+    workflow.set(PAID, 'awaiting_file_upload');
+    expect(await send('POST', route, report('awaiting_editing'), { idem: idem(1) })).toMatchObject({ status: 409, body: { outcome: 'upload_not_confirmed' } });
+    workflow.set(PAID, 'files_received');
+    expect(await send('POST', route, report('awaiting_editing'), { idem: idem(1) })).toMatchObject({ status: 200, body: { outcome: 'updated' } });
+  });
+  it('refuses an unpaid order, the wrong reference and an unsigned request', async () => {
+    const { send, workflow } = world();
+    expect((await send('POST', `orders/${UNPAID}/progress`, report('awaiting_editing', { order_reference: 'ORV-2026-7303' }), { idem: idem(1) })).status).toBe(409);
+    expect((await send('POST', route, report('awaiting_editing', { order_reference: 'ORV-2026-7303' }), { idem: idem(2) })).status).toBe(409);
+    expect((await send('POST', route, report('awaiting_editing'), { idem: idem(3), signature: 'v1=bad' })).status).toBe(401);
+    expect([workflow.get(PAID), workflow.get(UNPAID)]).toEqual(['files_received', 'files_received']);
   });
 });
