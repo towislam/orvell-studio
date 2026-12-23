@@ -1,6 +1,7 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import type { Json } from '@/integrations/supabase/types';
 import { signEngineResponse, splitRawUrl } from '@/lib/engine-auth';
+import { withRejectionNotes } from '@/lib/rejection-note';
 import { downloadUrlFingerprint, sealDownloadUrl } from '@/lib/download-link';
 import { notifyDeliveryReady } from '@/lib/delivery-email-start.server';
 import { alertOwner, notifyDeliveryStaged } from '@/lib/notifications.server';
@@ -74,7 +75,11 @@ export function createEngineDeps(): EngineDeps {
     },
     async listPendingDecisions() {
       const { data, error } = await supabaseAdmin.rpc('engine_pending_decisions');
-      return rpcList(data, error, 'pending decisions');
+      return withRejectionNotes(rpcList(data, error, 'pending decisions'), async (orderIds) => {
+        const { data: rows, error: failed } = await supabaseAdmin.from('order_deliveries').select('order_id, delivery_version, rejection_reason').in('order_id', orderIds).eq('status', 'rejected');
+        if (failed) throw new Error(`rejection notes lookup failed: ${failed.code}`);
+        return rows;
+      });
     },
     async recordDecisionOutcome(input) {
       const { data, error } = await supabaseAdmin.rpc('engine_record_decision_outcome', { p_order_id: input.orderId, p_delivery_version: input.deliveryVersion, p_nonce: input.nonce as string, p_outcome: input.outcome, p_reason: input.reason as string });
