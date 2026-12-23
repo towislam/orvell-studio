@@ -6,7 +6,8 @@ import { currentLegalVersion } from '@/lib/legal-versions';
  *
  * The facts come only from Stripe's own copy of the Checkout Session and Payment Link, asked server-side:
  * - Stripe's Terms of Service checkbox on the Payment Link (`consent.terms_of_service === "accepted"`);
- * - the required dropdown custom field `ordertype` ("photographer" or "direct");
+ * - the order type. The Payment Links sell to direct customers only (owner decision, 23 December 2026): they have no
+ *   order-type question, and the accepted Terms say the order is not made as a professional photographer or business. A link that still asks (dropdown custom field `ordertype`) is read by its answer;
  * - the Payment Link's metadata `terms_version`, `privacy_version` and (photographer orders) `dps_version`,
  *   which must name the versions in force now;
  * - the time Stripe created the checkout-completed event.
@@ -21,6 +22,7 @@ export type AcceptanceDecision =
   | { outcome: 'rejected'; reason: string; orderType: OrderType | null };
 
 export function orderTypeFromCustomFields(customFields: readonly unknown[]): OrderType | null {
+  // Asked but not clearly answered stays unknown (null); not asked at all is the direct-only checkout.
   for (const field of customFields) {
     const f = field as { key?: unknown; dropdown?: { value?: unknown } } | null;
     // Stripe allows only letters and digits in a custom field key, so the links use `ordertype`.
@@ -29,7 +31,7 @@ export function orderTypeFromCustomFields(customFields: readonly unknown[]): Ord
       return value === 'photographer' || value === 'direct' ? value : null;
     }
   }
-  return null;
+  return 'direct';
 }
 
 const LABEL = /^[A-Za-z0-9._-]{1,32}$/;
