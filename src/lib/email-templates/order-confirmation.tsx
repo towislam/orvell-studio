@@ -9,6 +9,8 @@ export interface OrderConfirmationProps {
   packageName?: string
   photographs?: string
   amountPaid?: string
+  /** An owner test order: no payment was taken, so the email never says one was received. */
+  ownerTest?: boolean
 }
 
 const steps = [
@@ -18,7 +20,7 @@ const steps = [
   'Your finished gallery is delivered to you through MASV using a secure download link.',
 ]
 
-const OrderConfirmation = ({ name, orderReference, packageName, photographs, amountPaid }: OrderConfirmationProps) => (
+const OrderConfirmation = ({ name, orderReference, packageName, photographs, amountPaid, ownerTest }: OrderConfirmationProps) => (
   <Html lang="en-GB" dir="ltr">
     <Head />
     <Preview>We have received your order{orderReference ? ` ${orderReference}` : ''}. Here is what happens next.</Preview>
@@ -28,16 +30,16 @@ const OrderConfirmation = ({ name, orderReference, packageName, photographs, amo
         <Text style={eyebrow}>Order confirmation</Text>
         <Heading style={h1}>Thank you. We have received your order.</Heading>
         <Text style={p}>{name ? `Dear ${name},` : 'Hello,'}</Text>
-        <Text style={p}>Your payment has been received and your order with ORVELL Studio is confirmed. Please keep this email for your records.</Text>
+        <Text style={p}>{ownerTest ? 'This is an ORVELL Studio owner test order. No payment was taken. Your order is confirmed and everything else works exactly as for a customer.' : 'Your payment has been received and your order with ORVELL Studio is confirmed. Please keep this email for your records.'}</Text>
         <Summary rows={[
           ['Order reference', orderReference ?? '—'],
           ['Package', packageName ?? '—'],
           ['Edited photographs', photographs ?? '—'],
-          ['Amount paid', amountPaid ?? '—'],
+          ownerTest ? ['Payment', 'None (owner test order)'] : ['Amount paid', amountPaid ?? '—'],
         ]} />
         <Rule />
         <Heading as="h2" style={h2}>What happens next</Heading>
-        {steps.map((step, i) => (
+        {(ownerTest ? [(steps[0] ?? '').replace(', now that your payment has been received', ''), ...steps.slice(1)] : steps).map((step, i) => (
           <Text key={i} style={p}><span style={{ color: '#4d5239' }}>{String(i + 1).padStart(2, '0')}</span>&nbsp;&nbsp;{step}</Text>
         ))}
         <Text style={p}>Please keep your own backup copies of all original photographs before uploading them.</Text>

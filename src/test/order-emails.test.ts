@@ -68,6 +68,15 @@ describe('order emails', () => {
     expect(sent).toHaveLength(0);
   });
 
+  it('sends an owner test order only the customer confirmation, in its no-payment wording', async () => {
+    const { deps, sent } = setup({ paidThroughStripe: false, ownerTest: true });
+    const results = await sendOrderEmails(ORDER_ID, ['confirmation', 'admin'], deps);
+    expect(results.confirmation?.outcome).toBe('sent');
+    expect(results.admin?.outcome).toBe('not_eligible');
+    expect(sent).toHaveLength(1);
+    expect(confirmationEmailData({ orderReference: 'ORV-2026-0001', packageName: 'SIGNATURE', photographCount: 800, amountPence: 0, currency: 'gbp', customer: { name: 'Owner', email: 'owner@example.com' }, ownerTest: true } as unknown as OrderForEmail)).toMatchObject({ ownerTest: true });
+  });
+
   it('still sends the customer confirmation when admin notifications are switched off', async () => {
     const { deps, sent, state } = setup();
     state.adminEnabled = false;

@@ -1,3 +1,4 @@
+import { isTestOrder } from '@/lib/test-orders';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { sendTemplateEmail } from '@/lib/email-templates/send-email';
 import { CONTACT } from '@/lib/email-templates/shared';
@@ -23,8 +24,10 @@ function createOrderEmailDeps(): OrderEmailDeps {
         amountPence: data.amount_pence,
         currency: data.currency,
         stylePreferences: data.style_preferences,
-        // Both order emails state that a payment was received, so an owner test order (no payment) never gets them.
+        // The order emails state that a payment was received. An owner test order gets only the confirmation, in its
+        // test wording (no payment taken), and never the new-order admin email.
         paidThroughStripe: data.payment_status === 'paid' && Boolean(data.stripe_payment_reference),
+        ownerTest: isTestOrder(data),
         customer: { name: data.photographer.name, businessName: data.photographer.business_name, email: data.photographer.email, phone: data.photographer.phone },
         sentAt: { confirmation: data.confirmation_email_sent_at, admin: data.admin_email_sent_at },
       };

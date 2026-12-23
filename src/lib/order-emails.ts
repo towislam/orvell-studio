@@ -18,6 +18,8 @@ export type OrderForEmail = {
   stylePreferences: string;
   /** True only for an order marked paid that carries a Stripe payment reference. */
   paidThroughStripe: boolean;
+  /** An owner test order (waived_test): gets the customer confirmation in its test wording, never the admin email. */
+  ownerTest?: boolean;
   customer: { name: string; businessName: string; email: string; phone: string | null };
   sentAt: Record<OrderEmailKind, string | null>;
 };
@@ -48,6 +50,7 @@ export function confirmationEmailData(order: OrderForEmail) {
     packageName: order.packageName,
     photographs: order.photographCount.toLocaleString('en-GB'),
     amountPaid: formatPence(order.amountPence, order.currency),
+    ...(order.ownerTest ? { ownerTest: true } : {}),
   };
 }
 
@@ -92,7 +95,7 @@ export async function sendOrderEmails(orderId: string, kinds: OrderEmailKind[], 
 }
 
 async function sendOne(kind: OrderEmailKind, order: OrderForEmail, deps: OrderEmailDeps): Promise<OrderEmailResult> {
-  if (!order.paidThroughStripe) return { outcome: 'not_eligible' };
+  if (!order.paidThroughStripe && !(order.ownerTest && kind === 'confirmation')) return { outcome: 'not_eligible' };
   if (order.sentAt[kind]) return { outcome: 'already_sent' };
   try {
     if (kind === 'admin' && !(await deps.adminNotificationsEnabled())) return { outcome: 'switched_off' };
