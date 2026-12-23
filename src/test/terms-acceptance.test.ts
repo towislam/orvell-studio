@@ -6,33 +6,39 @@ import { externalAiAuthorisation } from '@/lib/external-ai-authorisation';
 import { toEngineOrder } from '@/lib/engine-order-feed';
 
 const dropdown = (value: string) => [{ key: 'ordertype', type: 'dropdown', dropdown: { value } }];
-const meta = { terms_version: 'terms-2026-12-22-r3', privacy_version: 'privacy-2026-12-23-r5' };
+const meta = { terms_version: 'terms-2026-12-23-r4', privacy_version: 'privacy-2026-12-23-r5' };
 const base = { consentTermsOfService: 'accepted', customFields: dropdown('direct'), linkMetadata: meta, eventCreatedSeconds: 1_800_000_000 };
 
 describe('legal document versions', () => {
   it('pins every current text: changing the words needs a new version label', () => {
     const sha = (text: string) => createHash('sha256').update(text).digest('hex');
-    expect({ label: legalVersions.terms.label, sha: sha(legalText('terms')) }).toEqual({ label: 'terms-2026-12-22-r3', sha: 'd67ff719ac899a439273ef3eccf1c25b8d4bf2f83d766ef5e92eea226abdeee3' });
+    expect({ label: legalVersions.terms.label, sha: sha(legalText('terms')) }).toEqual({ label: 'terms-2026-12-23-r4', sha: '4d8c60d3f414cc41d73eaf4d656dcd29413f6d44f9df1904f45058d78315ff8d' });
     expect({ label: legalVersions.privacy.label, sha: sha(legalText('privacy')) }).toEqual({ label: 'privacy-2026-12-23-r5', sha: 'e98275eac69155f1db7a65cf53e11f602d7f1b2c27ccd6141f6a0aa9cc2ddf03' });
     expect({ label: legalVersions.dps.label, sha: sha(legalText('dps')) }).toEqual({ label: 'dps-2026-12-22-r3', sha: 'f080fb712fcbf6d1acc3e13afae4d8d01474d7104595aaacc51a399fddccd2b1' });
     // Every document has its own label, and none reuses a label that named an earlier text.
     const labels = [legalVersions.terms.label, legalVersions.privacy.label, legalVersions.dps.label];
     expect(new Set(labels).size).toBe(3);
-    for (const old of ['terms-2026-12-13', 'privacy-2026-12-13', 'terms-2026-12-22', 'privacy-2026-12-22', 'terms-2026-12-22-r2', 'privacy-2026-12-22-r2', 'dps-2026-12-22', 'privacy-2026-12-22-r3', 'privacy-2026-12-22-r4', 'dps-2026-12-22-r2']) expect(labels).not.toContain(old);
+    for (const old of ['terms-2026-12-13', 'privacy-2026-12-13', 'terms-2026-12-22', 'privacy-2026-12-22', 'terms-2026-12-22-r2', 'terms-2026-12-22-r3', 'privacy-2026-12-22-r2', 'dps-2026-12-22', 'privacy-2026-12-22-r3', 'privacy-2026-12-22-r4', 'dps-2026-12-22-r2']) expect(labels).not.toContain(old);
   });
 });
 
 describe('terms acceptance at checkout', () => {
   it('records a direct order with the current versions at Stripe’s event time', () => {
-    expect(decideAcceptance(base)).toEqual({ outcome: 'recorded', orderType: 'direct', termsVersion: 'terms-2026-12-22-r3', privacyVersion: 'privacy-2026-12-23-r5', dpsVersion: null, acceptedAt: new Date(1_800_000_000_000).toISOString() });
+    expect(decideAcceptance(base)).toEqual({ outcome: 'recorded', orderType: 'direct', termsVersion: 'terms-2026-12-23-r4', privacyVersion: 'privacy-2026-12-23-r5', dpsVersion: null, acceptedAt: new Date(1_800_000_000_000).toISOString() });
   });
 
   it('rejects, without blocking the order, when anything is missing or doubtful', () => {
     expect(decideAcceptance({ ...base, consentTermsOfService: null })).toMatchObject({ outcome: 'rejected', reason: 'no_terms_consent' });
-    expect(decideAcceptance({ ...base, customFields: [] })).toMatchObject({ outcome: 'rejected', reason: 'missing_order_type' });
+    expect(decideAcceptance({ ...base, customFields: dropdown('other') })).toMatchObject({ outcome: 'rejected', reason: 'missing_order_type' });
     expect(decideAcceptance({ ...base, linkMetadata: null })).toMatchObject({ outcome: 'rejected', reason: 'link_versions_missing' });
     expect(decideAcceptance({ ...base, linkMetadata: { ...meta, terms_version: 'terms-2026-01-01' } })).toMatchObject({ outcome: 'rejected', reason: 'version_not_current' });
     expect(decideAcceptance({ ...base, eventCreatedSeconds: null })).toMatchObject({ outcome: 'rejected', reason: 'no_acceptance_time' });
+  });
+
+  it('records a checkout without an order-type question as a direct order, with the same consent and versions required', () => {
+    expect(decideAcceptance({ ...base, customFields: [] })).toMatchObject({ outcome: 'recorded', orderType: 'direct', dpsVersion: null });
+    expect(decideAcceptance({ ...base, customFields: [], consentTermsOfService: null })).toMatchObject({ outcome: 'rejected', reason: 'no_terms_consent' });
+    expect(decideAcceptance({ ...base, customFields: [], linkMetadata: null })).toMatchObject({ outcome: 'rejected', reason: 'link_versions_missing' });
   });
 
   it('records a photographer order only when the link also names the current Data Processing Schedule', () => {
@@ -83,7 +89,8 @@ describe('order type field', () => {
     expect(orderTypeFromCustomFields(field('ordertype', 'photographer'))).toBe('photographer');
     expect(orderTypeFromCustomFields(field('order_type', 'direct'))).toBe('direct');
     expect(orderTypeFromCustomFields(field('ordertype', 'other'))).toBeNull();
-    expect(orderTypeFromCustomFields(field('type', 'direct'))).toBeNull();
+    // Another field is not the question: a checkout that does not ask is the direct-only checkout.
+    expect(orderTypeFromCustomFields(field('type', 'photographer'))).toBe('direct');
   });
 });
 

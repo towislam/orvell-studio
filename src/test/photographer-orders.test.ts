@@ -39,8 +39,14 @@ describe('photographer orders are paused (Gate A)', () => {
     expect(calls.alert).not.toHaveBeenCalled();
   });
 
-  it('holds an order whose type is unknown', async () => {
-    await pay([]);
+  it('invites a direct-only checkout, which has no order-type question', async () => {
+    expect((await pay([])).outcome).toBe('order_created');
+    expect(calls.issue).toHaveBeenCalledWith('order-1', 'order_created', null);
+    expect(calls.alert).not.toHaveBeenCalled();
+  });
+
+  it('holds an order whose type was asked but not clearly answered', async () => {
+    await pay(dropdown('other'));
     expect(calls.issue).not.toHaveBeenCalled();
     expect(calls.alert).toHaveBeenCalledTimes(1);
   });

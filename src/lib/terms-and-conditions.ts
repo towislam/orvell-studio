@@ -4,7 +4,7 @@
 import type { PolicySection, PolicyTable } from './policy-blocks';
 import { packages } from './pricing-catalog';
 
-export const termsUpdated = "22 December 2026";
+export const termsUpdated = "23 December 2026";
 
 const packageTable: PolicyTable = {
   head: ['Package', 'Edited photographs', 'Price'],
@@ -14,7 +14,7 @@ const packageTable: PolicyTable = {
 export const termsSections: readonly PolicySection[] = [
   { title: "Introduction", blocks: [
     "These Terms & Conditions govern the use of the ORVELL Studio website and the purchase of photography post-production services.",
-    "ORVELL Studio provides professional wedding photography post-production services to professional photographers, photography studios and individuals, including couples.",
+    "ORVELL Studio provides professional wedding photography post-production services. We currently accept orders only from individuals ordering for themselves or their family, including couples.",
     "By placing an order through our website, you agree to these Terms & Conditions.",
   ] },
   { title: "Business Identity", blocks: [
@@ -38,6 +38,11 @@ export const termsSections: readonly PolicySection[] = [
     "Any applicable taxes will be displayed or explained before the customer completes their purchase.",
   ] },
   { title: "Orders and Payment", blocks: [
+    "**Who can order**",
+    "By placing an order, you confirm that you are ordering for yourself or your family, and not as a professional photographer or other business.",
+    "Orders from professional photographers and other businesses are currently paused. Please contact us at hello@orvellstudio.com before ordering.",
+    "If we find that an order was placed by a professional photographer or other business, we may pause it while we contact you, or cancel and refund it.",
+    "**Payment and confirmation**",
     "All packages must be paid in full before editing work begins.",
     "Payments are processed securely through Stripe.",
     "An order is considered confirmed once successful payment has been received and the order has been accepted by ORVELL Studio.",

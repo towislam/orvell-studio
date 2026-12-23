@@ -18,10 +18,11 @@ import { termsSections, termsUpdated } from '@/lib/terms-and-conditions';
  * Superseded before publication: privacy-2026-12-22-r3, dps-2026-12-22-r2 (they still said "not verified for
  * this draft"). privacy-2026-12-22-r4 and dps-2026-12-22-r3 state Anthropic's published terms, its separate
  * 30-day retention and the transfer precondition instead. No existing order's acceptance is rewritten.
+ * terms-2026-12-23-r4 replaces terms-2026-12-22-r3: orders come from individuals only (photographers are paused).
  * privacy-2026-12-23-r5 replaces privacy-2026-12-22-r4: it states the lawful basis for outside AI on direct orders.
  */
 export const legalVersions = {
-  terms: { label: 'terms-2026-12-22-r3', effective: termsUpdated },
+  terms: { label: 'terms-2026-12-23-r4', effective: termsUpdated },
   privacy: { label: 'privacy-2026-12-23-r5', effective: privacyUpdated },
   dps: { label: 'dps-2026-12-22-r3', effective: dpsUpdated },
 };
