@@ -91,7 +91,7 @@ export function UploadForm({ token, orderReference, info, styleOptions = [], por
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const parsed = projectInfoSchema.safeParse({ weddingDate: form.get('weddingDate'), projectName: form.get('projectName'), editingPreferences: form.get('editingPreferences'), specialInstructions: form.get('specialInstructions') ?? '', editingStyle: form.get('editingStyle') ?? '' });
+    const parsed = projectInfoSchema.safeParse({ weddingDate: form.get('weddingDate'), projectName: form.get('projectName'), editingPreferences: form.get('editingPreferences') ?? '', specialInstructions: form.get('specialInstructions') ?? '', editingStyle: form.get('editingStyle') ?? '' });
     if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? 'Please complete the project information.');
     if (styleOptions.length && !styleOptions.includes(parsed.data.editingStyle)) return setError(refusals['style_required'] ?? '');
     const consent = portfolioPermissionSchema.safeParse(form.get('portfolioPermission'));
@@ -196,7 +196,7 @@ export function UploadForm({ token, orderReference, info, styleOptions = [], por
             </select>
           </div>
         )}
-        <div className="form-field form-wide"><label htmlFor="editingPreferences">Editing preferences</label><textarea id="editingPreferences" name="editingPreferences" maxLength={5000} required defaultValue={info?.editingPreferences ?? ''} /></div>
+        <div className="form-field form-wide"><label htmlFor="editingPreferences">Editing preferences (optional)</label><textarea id="editingPreferences" name="editingPreferences" maxLength={5000} defaultValue={info?.editingPreferences ?? ''} /></div>
         <div className="form-field form-wide"><label htmlFor="specialInstructions">Special editing instructions (optional)</label><textarea id="specialInstructions" name="specialInstructions" maxLength={5000} defaultValue={info?.specialInstructions ?? ''} /></div>
         {portfolioPermission ? (
           <div className="form-wide">

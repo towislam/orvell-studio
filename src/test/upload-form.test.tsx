@@ -29,7 +29,7 @@ function setup(permission: 'YES, I give permission.' | 'NO, I do not give permis
   if (permission) fireEvent.click(screen.getByLabelText(permission));
   fireEvent.change(screen.getByLabelText('Wedding date'), { target: { value: '2027-06-12' } });
   fireEvent.change(screen.getByLabelText('Project name'), { target: { value: 'Clarke & Shaw' } });
-  fireEvent.change(screen.getByLabelText('Editing preferences'), { target: { value: 'Warm and natural' } });
+  fireEvent.change(screen.getByLabelText('Editing preferences (optional)'), { target: { value: 'Warm and natural' } });
 }
 const addPhoto = () => fireEvent.change(screen.getByLabelText('Add photographs'), { target: { files: [new File(['raw-bytes'], 'IMG_0001.CR3')] } });
 const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Start Upload' }));
@@ -107,7 +107,7 @@ describe('customer upload page', () => {
     render(<UploadForm token={'t'.repeat(43)} orderReference="ORV-2026-0007" info={null} styleOptions={['Soft Film', 'Dark Cinematic']} awaitingConfirmation={false} onRecheck={() => undefined} />);
     fireEvent.change(screen.getByLabelText('Wedding date'), { target: { value: '2027-06-12' } });
     fireEvent.change(screen.getByLabelText('Project name'), { target: { value: 'Clarke & Shaw' } });
-    fireEvent.change(screen.getByLabelText('Editing preferences'), { target: { value: 'Warm and natural' } });
+    fireEvent.change(screen.getByLabelText('Editing preferences (optional)'), { target: { value: 'Warm and natural' } });
     fireEvent.click(screen.getByLabelText('NO, I do not give permission.'));
     addPhoto();
     submit();

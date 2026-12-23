@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  canStartAttempt, confirmOpenAttempts, expiryFor, hashInvitationToken, invitationState, isInvitationToken, newInvitationToken, packageName,
+  canStartAttempt, confirmOpenAttempts, expiryFor, hashInvitationToken, invitationState, isInvitationToken, newInvitationToken, packageDescription, packageName,
   editingStyleOptions, hasOrderReferenceField, portalFormResponse, portalSubdomain, projectInfoSchema, uploadsReadiness, type ConfirmDeps, type OpenAttempt,
 } from '@/lib/upload-invitations';
 
@@ -124,11 +124,11 @@ describe('order reference and project information', () => {
   it('puts the order reference on the package without the customer typing it', () => {
     expect(packageName('ORV-2026-0007', ' Clarke & Shaw ')).toBe('ORV-2026-0007 - Clarke & Shaw');
   });
-  it('requires wedding date, project name and editing preferences; special instructions are optional', () => {
+  it('requires wedding date and project name; editing preferences and special instructions are optional', () => {
     expect(projectInfoSchema.safeParse(info).success).toBe(true);
     expect(projectInfoSchema.safeParse({ ...info, weddingDate: '12/06/2027' }).success).toBe(false);
     expect(projectInfoSchema.safeParse({ ...info, projectName: '  ' }).success).toBe(false);
-    expect(projectInfoSchema.safeParse({ ...info, editingPreferences: '' }).success).toBe(false);
+    expect(projectInfoSchema.safeParse({ ...info, editingPreferences: '' }).success).toBe(true);
   });
   it('answers the portal form from the project information and stops on a required field it cannot fill', () => {
     const values = { ...info, orderReference: 'ORV-2026-0007', packageName: 'ORV-2026-0007 - Clarke & Shaw', description: 'd', senderEmail: 'emma@example.com', studioName: 'Clarke Photography' };
@@ -163,6 +163,11 @@ describe('order reference and project information', () => {
       photographer_studio_name: { value: 'Clarke Photography' }, wedding_date: { value: '2027/06/12' }, project_name: { value: 'Clarke & Shaw' },
       editing_style: { value: 'Soft Film' }, editing_instructions: { value: 'Warm and natural\n\nKeep the candlelight' },
     } });
+  });
+  it('sends "None" when the customer wrote nothing, so the required portal field is still answered', () => {
+    const response = portalFormResponse(portal, { ...values, editingPreferences: '', specialInstructions: '' });
+    expect(response.ok && response.body['editing_instructions']).toEqual({ value: 'None' });
+    expect(packageDescription('ORV-2026-0007', 'Classic', { ...info, editingPreferences: '' })).not.toContain('Editing preferences');
   });
   it('never sends a style that is not on the portal list', () => {
     expect(portalFormResponse(portal, { ...values, editingStyle: 'Moody' })).toEqual({ ok: false, unmatched: ['Editing Style Preference'] });

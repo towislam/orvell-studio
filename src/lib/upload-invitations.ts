@@ -76,7 +76,7 @@ export const invitationLink = (token: string) => `${PUBLIC_SITE_ORIGIN}/upload/$
 export const projectInfoSchema = z.object({
   weddingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose the wedding date.').refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), 'Choose the wedding date.'),
   projectName: z.string().trim().min(1, 'Enter a project name.').max(120, 'Keep the project name under 120 characters.'),
-  editingPreferences: z.string().trim().min(1, 'Describe your editing preferences.').max(5000, 'Keep this under 5,000 characters.'),
+  editingPreferences: z.string().trim().max(5000, 'Keep this under 5,000 characters.'),
   specialInstructions: z.string().trim().max(5000, 'Keep this under 5,000 characters.'),
   /** One of the styles the portal form offers; empty when the portal offers none. */
   editingStyle: z.string().trim().max(120).default(''),
@@ -112,7 +112,7 @@ export function packageName(orderReference: string, projectName: string): string
 export function packageDescription(orderReference: string, orderPackage: string, info: ProjectInfo): string {
   const lines = [`ORVELL Studio order ${orderReference} (${orderPackage})`, `Wedding date: ${info.weddingDate}`];
   if (info.editingStyle) lines.push(`Editing style: ${info.editingStyle}`);
-  lines.push(`Editing preferences: ${info.editingPreferences}`);
+  if (info.editingPreferences) lines.push(`Editing preferences: ${info.editingPreferences}`);
   if (info.specialInstructions) lines.push(`Special editing instructions: ${info.specialInstructions}`);
   return lines.join('\n').slice(0, 2000);
 }
@@ -159,7 +159,7 @@ export function portalFormResponse(fields: PortalFormField[], values: FormValues
   const body: Record<string, { value: string }> = {};
   const unmatched: string[] = [];
   // Without a field of its own, the customer's written preferences travel with the instructions.
-  const instructions = fields.some(isWrittenPreferences) ? values.specialInstructions || 'None' : [values.editingPreferences, values.specialInstructions].filter(Boolean).join('\n\n');
+  const instructions = fields.some(isWrittenPreferences) ? values.specialInstructions || 'None' : [values.editingPreferences, values.specialInstructions].filter(Boolean).join('\n\n') || 'None';
   for (const field of fields) {
     if (field.visibility === 'hidden' || field.visibility === 'readonly') continue;
     const text = fieldText(field);
@@ -174,7 +174,7 @@ export function portalFormResponse(fields: PortalFormField[], values: FormValues
       : /\bproject\b/.test(text) ? values.projectName
       : /\bstudio\b|\bbusiness\b|\bphotographer\b/.test(text) ? values.studioName
       : /\bspecial\b|\binstructions?\b/.test(text) ? instructions
-      : /\bpreferences?\b|\bstyle\b|\bediting\b/.test(text) ? values.editingPreferences
+      : /\bpreferences?\b|\bstyle\b|\bediting\b/.test(text) ? values.editingPreferences || 'None'
       : null;
     if (value) body[field.name] = { value };
     else if (field.visibility === 'required') unmatched.push(field.label || field.name);
