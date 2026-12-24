@@ -32,7 +32,7 @@ use the editor.
 ## Project structure
 - Keep shared studio navigation and footer around the root Outlet; every public page has a separate leaf route and page-specific metadata for reliable navigation and sharing.
 - Keep replaceable photography pointers and editorial copy in src/lib/studio-content.ts; store media through Lovable Assets so authorised photography can replace the illustrative collection centrally.
-- Contact enquiries use a validated public server function with server-only insert access; no visitor can read or change submissions, and no email delivery is promised until configured.
+- Contact enquiries use a validated public server function with server-only insert access; no visitor can read or change submissions, and the owner is emailed after the enquiry is saved.
 - Keep studio visual roles in src/styles.css and interactive controls in the shared Button component so the editorial design stays consistent.
 
 - Brand-name replacements touch only copy, metadata, the wordmark and favicon; never styles, photography or enquiry logic.
@@ -46,7 +46,7 @@ use the editor.
 - Emailed account links are built with emailLinkOrigin() in src/lib/site-url.ts, never raw window.location.origin: Lovable preview addresses require a Lovable login, so links requested there must open on the public site.
 
 - The admin dashboard lives under src/routes/_authenticated/admin/ behind a has_role() check and reads and writes the existing tables with the signed-in browser client, so RLS stays the enforcement; shared reads are in src/lib/admin-queries.ts and status, revenue and link rules in src/lib/order-workflow.ts so every screen counts the same way.
-- Website enquiries reach admins only through src/lib/admin-messages.functions.ts, which checks has_role() as the caller first, so contact_submissions keeps no browser access; admin sections list anything unbuilt as Pending.
+- Website enquiries reach admins only through src/lib/admin-messages.functions.ts, which checks has_role() as the caller first, so contact_submissions and enquiry_replies keep no browser access; replies follow src/lib/enquiry-reply.ts (saved first, then emailed under the reply id, never to an address the browser sends); admin sections list anything unbuilt as Pending.
 
 - Stripe payments reach the app only through src/routes/api/public/stripe-webhook.ts; rules in src/lib/stripe-webhook.ts (pure, tested), database/Stripe access in stripe-webhook.server.ts. The signed event only names a Checkout Session; every order decision comes from records fetched from Stripe server-side and from the pricing catalogue, and the unique orders.stripe_payment_reference is the duplicate guard, so nothing a browser sends can create or price an order.
 - A session Stripe says is paid is never dropped silently: refusals go to stripe_payment_exceptions (no customer details). Orders are saved only through create_stripe_order (one transaction, service-role only); temporary failures answer 500, permanent ones 200, and admin reprocessing runs the same processCheckoutSession rules.
