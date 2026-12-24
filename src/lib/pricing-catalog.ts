@@ -17,10 +17,10 @@ export const storageExtension: { paymentUrl: string; months: number; pricePence:
 /**
  * The free trial: up to `uploadLimit` photographs in, `photographs` edited, nothing to pay. It is not one of the
  * packages, so no price list shows it; only /free-trial does. Its £0 Stripe Payment Link is made by the owner
- * (engine tools/stripe_free_trial.py). While paymentUrl is null the page says the trial is not open yet.
+ * (engine tools/stripe_free_trial.py). If paymentUrl is null the page says the trial is not open yet.
  */
 export const freeTrial: { name: string; photographs: number; uploadLimit: number; pricePence: number; paymentUrl: string | null } = {
-  name: 'FREE TRIAL', photographs: 20, uploadLimit: 100, pricePence: 0, paymentUrl: null,
+  name: 'FREE TRIAL', photographs: 20, uploadLimit: 100, pricePence: 0, paymentUrl: 'https://buy.stripe.com/dRm8wOdu847r6f2fSF1Fe05',
 };
 
 /** True for a free trial order, also one made in Stripe test mode. */
