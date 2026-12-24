@@ -34,6 +34,10 @@ describe('free trial checkout', () => {
     expect(result.outcome).toBe('order_created');
     expect(orders[0]).toMatchObject({ packageName: 'FREE TRIAL', photographCount: 20, amountPence: 0, paymentReference: 'cs_1' });
   });
+  it('uses the full name typed at checkout, also when Stripe sends no billing name', async () => {
+    const { orders } = await run({ ...trial, customer_details: { email: 'Sam@Example.com', name: null, individual_name: 'Sam Lee', business_name: 'Lee Studio' } }, LINK);
+    expect(orders[0]?.customer).toMatchObject({ name: 'Sam Lee', business_name: 'Lee Studio' });
+  });
   it('never turns a £0 checkout of a paid package into an order', async () => {
     const classic = packages[1]!.paymentUrl;
     expect(await run(trial, classic)).toMatchObject({ result: { outcome: 'ignored', reason: 'not_paid' }, orders: [] });

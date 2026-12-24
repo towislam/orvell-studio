@@ -76,7 +76,7 @@ const retrievedSessionSchema = z.object({
   currency: lenientText,
   payment_link: lenientText,
   payment_intent: lenientText,
-  customer_details: z.object({ email: lenientText, name: lenientText, phone: lenientText, business_name: lenientText }).nullish().catch(null),
+  customer_details: z.object({ email: lenientText, name: lenientText, phone: lenientText, business_name: lenientText, individual_name: lenientText }).nullish().catch(null),
   /** Stripe's record of the Terms of Service checkbox on the Payment Link ("accepted" when ticked). */
   consent: z.object({ terms_of_service: lenientText }).nullish().catch(null),
   custom_fields: z.array(z.unknown()).max(10).nullish().catch(null),
@@ -258,7 +258,8 @@ export async function processCheckoutSession(ref: SessionRef, deps: ProcessDeps)
   // One free trial per email address. Asked before saving, and a repeat of the same checkout is not a second trial.
   if (item === freeTrial && (await deps.freeTrialUsed?.(email, paymentReference))) return refuse('free_trial_already_used', packageName);
 
-  const name = session.customer_details?.name?.trim() || email;
+  // The free trial asks for no billing address, so its name can arrive only as the individual name.
+  const name = (item === freeTrial && session.customer_details?.individual_name?.trim()) || session.customer_details?.name?.trim() || email;
   const origin = `Created automatically from a Stripe payment. Checkout session ${session.id}, event ${ref.eventId}.`;
   let order: { id: string } | null;
   try {
