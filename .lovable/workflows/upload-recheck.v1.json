@@ -1,6 +1,6 @@
 {
   "manifestVersion": 1,
-  "sdkVersion": "1.1.0",
+  "sdkVersion": "1.2.0",
   "workflowId": "upload-recheck",
   "description": "Checks with MASV whether customer uploads that are still open have finished, and marks the files as received when they have.",
   "workflowVersion": "v1",

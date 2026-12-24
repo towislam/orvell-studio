@@ -1,6 +1,6 @@
 {
   "manifestVersion": 1,
-  "sdkVersion": "1.1.0",
+  "sdkVersion": "1.2.0",
   "workflowId": "download-link-cleanup",
   "description": "Permanently erases stored delivery download links 14 days after the delivery was sent.",
   "workflowVersion": "v1",

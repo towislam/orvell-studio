@@ -229,6 +229,42 @@ export type Database = {
         }
         Relationships: []
       }
+      enquiry_replies: {
+        Row: {
+          created_at: string
+          enquiry_id: string
+          id: string
+          message: string
+          sent_at: string | null
+          sent_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          enquiry_id: string
+          id: string
+          message: string
+          sent_at?: string | null
+          sent_by: string
+        }
+        Update: {
+          created_at?: string
+          enquiry_id?: string
+          id?: string
+          message?: string
+          sent_at?: string | null
+          sent_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "enquiry_replies_enquiry_id_fkey"
+            columns: ["enquiry_id"]
+            isOneToOne: false
+            referencedRelation: "contact_submissions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       order_acceptance_events: {
         Row: {
           accepted_at: string | null
