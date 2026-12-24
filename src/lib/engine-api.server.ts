@@ -67,6 +67,13 @@ export function createEngineDeps(): EngineDeps {
         if (expiryError) throw new Error(`link expiry lookup failed: ${(expiryError as { code?: string }).code ?? 'unknown'}`);
         if (typeof expiry === 'string') row['authoritative_link_expiry'] = expiry;
       }
+      // The customer's own portfolio and marketing answer, read fresh on every request so a withdrawal shows at once.
+      if (rows.length > 0) {
+        const { data: answers, error: answerError } = await supabaseAdmin.from('orders').select('id, portfolio_permission, portfolio_permission_at, portfolio_permission_withdrawn_at').in('id', rows.map((row) => row.order_id));
+        if (answerError) throw new Error(`portfolio permission lookup failed: ${answerError.code}`);
+        const byOrder = new Map(answers.map(({ id, ...answer }) => [id, answer]));
+        for (const row of rows) row['portfolio_answer'] = byOrder.get(row.order_id) ?? null;
+      }
       return rows;
     },
     async stageDelivery(input) {

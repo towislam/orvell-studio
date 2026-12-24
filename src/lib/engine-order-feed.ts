@@ -2,6 +2,7 @@ import { engineAiConsent } from '@/lib/ai-objection';
 import { deriveRetentionFacts, parseDeliveryFacts, parseRetentionEvents } from '@/lib/order-retention';
 import { authorisedAcceptance, externalAiAuthorisation } from '@/lib/external-ai-authorisation';
 import { engineTermsAcceptance, type OrderType } from '@/lib/terms-acceptance';
+import { portfolioPermissionStatus, type PermissionRecord, type PermissionStatus } from '@/lib/portfolio-permission';
 import { isTestOrder } from '@/lib/test-orders';
 
 /**
@@ -9,7 +10,7 @@ import { isTestOrder } from '@/lib/test-orders';
  * raw inputs (event history, delivery statuses, acceptance columns, download page opens); this function
  * derives the facts the engine reads and removes everything else, so the feed never carries internal data.
  */
-const RAW_KEYS = ['ai_objections', 'authoritative_link_expiry', 'retention_events', 'delivery_facts', 'acceptance_order_type', 'acceptance_customer_id', 'terms_version', 'privacy_version', 'dps_version', 'terms_accepted_at', 'download_page_opens'];
+const RAW_KEYS = ['ai_objections', 'authoritative_link_expiry', 'retention_events', 'delivery_facts', 'acceptance_order_type', 'acceptance_customer_id', 'terms_version', 'privacy_version', 'dps_version', 'terms_accepted_at', 'download_page_opens', 'portfolio_answer'];
 
 export type DownloadPageOpen = { version: number; first_opened_at: string };
 
@@ -33,7 +34,16 @@ export function toEngineOrder(row: Record<string, unknown>, authorisation: Reado
     // The tracked download page was opened. This is NOT a completed download and the engine must not treat it as
     // one: `download_confirmations` (verified completion) is never sent from page opens.
     download_page_opens: parseDownloadPageOpens(row['download_page_opens']),
+    // Whether the customer allows portfolio and marketing use. Only 'yes' permits it; anything else, or null, does not.
+    marketing_permission: engineMarketingPermission(row['portfolio_answer']),
   };
+}
+
+/** The order's answer as it stands now: yes, no, withdrawn or unanswered. Null when it could not be read. */
+export function engineMarketingPermission(raw: unknown): { status: PermissionStatus; answered_at: string | null } | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const answer = raw as PermissionRecord;
+  return { status: portfolioPermissionStatus(answer), answered_at: answer.portfolio_permission_at ?? null };
 }
 
 export function parseDownloadPageOpens(raw: unknown): DownloadPageOpen[] {

@@ -1,3 +1,4 @@
+import { toEngineOrder } from '@/lib/engine-order-feed';
 import { describe, expect, it } from 'vitest';
 import { portfolioPermissionGranted, portfolioPermissionStatus, withdrawPortfolioPermission } from '@/lib/portfolio-permission';
 
@@ -74,5 +75,19 @@ describe('withdrawing portfolio and marketing permission', () => {
     expect(portfolioPermissionStatus(row(false))).toBe('no');
     expect(portfolioPermissionStatus(row(null))).toBe('unanswered');
     expect(portfolioPermissionGranted(row(true))).toBe(true);
+  });
+});
+
+describe('What the production engine is told about portfolio and marketing use', () => {
+  const at = '2026-12-24T03:11:00Z';
+  const told = (answer: unknown) => toEngineOrder({ order_id: 'o', portfolio_answer: answer });
+  it('sends the answer as it stands now, and never the raw record', () => {
+    const answer = (yes: boolean | null, withdrawn: string | null = null) => ({ portfolio_permission: yes, portfolio_permission_at: yes === null ? null : at, portfolio_permission_withdrawn_at: withdrawn });
+    expect(told(answer(true))['marketing_permission']).toEqual({ status: 'yes', answered_at: at });
+    expect(told(answer(false))['marketing_permission']).toEqual({ status: 'no', answered_at: at });
+    expect(told(answer(true, at))['marketing_permission']).toEqual({ status: 'withdrawn', answered_at: at });
+    expect(told(answer(null))['marketing_permission']).toEqual({ status: 'unanswered', answered_at: null });
+    expect(told(null)['marketing_permission']).toBeNull();
+    expect(told(answer(true))).not.toHaveProperty('portfolio_answer');
   });
 });
