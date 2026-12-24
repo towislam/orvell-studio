@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // The page's own behaviour, with the server and MASV's uploader replaced by stand-ins: what the customer
 // sees must follow the server's answer, never the uploader's own "finished" signal.
 const server = vi.hoisted(() => ({ start: vi.fn(), keepAlive: vi.fn(), finish: vi.fn(), fail: vi.fn() }));
-const masv = vi.hoisted(() => ({ handlers: {} as Record<string, () => void>, created: [] as unknown[][], added: 0 }));
+const masv = vi.hoisted(() => ({ handlers: {} as Record<string, () => void>, created: [] as unknown[][], added: 0, paths: [] as string[] }));
 
 vi.mock('@/lib/upload-invitation.functions', () => ({ startUploadAttempt: server.start, keepUploadAttemptAlive: server.keepAlive, reportUploadFinished: server.finish, reportUploadFailed: server.fail }));
 vi.mock('@tanstack/react-start', () => ({ useServerFn: (fn: unknown) => fn }));
@@ -13,7 +13,7 @@ vi.mock('@masvio/uploader', () => ({
     static UploaderEvents = { Finished: 'upload:finish', Stalled: 'upload:stalled', Retry: 'upload:retry', FileUnreadable: 'upload:file_unreadable' };
     constructor(...args: unknown[]) { masv.created.push(args); }
     on(name: string, handler: () => void) { masv.handlers[name] = handler; }
-    async addFiles(...files: unknown[]) { masv.added = files.length; }
+    async addFiles(...files: { path: string }[]) { masv.added = files.length; masv.paths = files.map((item) => item.path); }
     getPerformanceStats() { return { transferred: 0, total: 10 }; }
     pause() {}
     start() {}
@@ -147,5 +147,18 @@ describe('customer upload page', () => {
     submit();
     await waitFor(() => expect(masv.added).toBe(1));
     expect(server.start.mock.calls[0]?.[0].data).not.toHaveProperty('portfolioPermission');
+  });
+
+  it('explains the Reference folder and keeps its name on every file in it', async () => {
+    server.start.mockResolvedValue({ ok: true, attemptId: 'attempt-3', packageId: 'PKG3', packageToken: 'package-token' });
+    setup('NO, I do not give permission.');
+    expect(screen.getByText('Reference').closest('p')).toHaveTextContent(/only as a guide to the style/);
+    const example = new File(['jpeg-bytes'], 'example.jpg');
+    Object.defineProperty(example, 'webkitRelativePath', { value: 'Reference/example.jpg' });
+    fireEvent.change(screen.getByLabelText('Or add a whole folder'), { target: { files: [example] } });
+    addPhoto();
+    submit();
+    await waitFor(() => expect(masv.added).toBe(2));
+    expect(masv.paths).toContain('Reference/');
   });
 });
