@@ -88,11 +88,10 @@ describe('project and transfer tracking', () => {
     expect(nextStatus('delivered')).toBe('completed');
     expect(nextStatus('completed')).toBeNull();
   });
-  it('derives the transfer state from stage and links', () => {
-    expect(transferState({ workflow_status: 'awaiting_file_upload', masv_upload_link: null, delivery_link: null })).toBe('upload_link_needed');
-    expect(transferState({ workflow_status: 'awaiting_file_upload', masv_upload_link: 'https://x', delivery_link: null })).toBe('waiting_for_files');
-    expect(transferState({ workflow_status: 'quality_control', masv_upload_link: 'https://x', delivery_link: null })).toBe('files_received');
-    expect(transferState({ workflow_status: 'ready_for_delivery', masv_upload_link: 'https://x', delivery_link: 'https://y' })).toBe('delivery_link_added');
-    expect(transferState({ workflow_status: 'completed', masv_upload_link: null, delivery_link: null })).toBe('delivered');
+  it('derives the transfer state from the stage', () => {
+    expect(transferState({ workflow_status: 'awaiting_file_upload' })).toBe('waiting_for_files');
+    expect(transferState({ workflow_status: 'quality_control' })).toBe('files_received');
+    expect(transferState({ workflow_status: 'ready_for_delivery' })).toBe('files_received');
+    expect(transferState({ workflow_status: 'completed' })).toBe('delivered');
   });
 });

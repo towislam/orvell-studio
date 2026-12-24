@@ -3,10 +3,10 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { ArrowUpRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { AdminError, AdminHeading, AdminNotFound, ConfirmDelete, formatDate, PaymentBadge, WorkflowBadge, WorkflowSteps } from '@/components/admin-ui';
+import { DeliveryLinkField } from '@/components/delivery-link-field';
 import { DeliveryReview } from '@/components/delivery-review';
 import { UploadInvitationPanel } from '@/components/upload-invitation-panel';
 import { OrderRetentionPanel } from '@/components/order-retention-panel';
@@ -16,7 +16,7 @@ import { supabase } from '@/integrations/supabase/client';
 import type { TablesUpdate } from '@/integrations/supabase/types';
 import { resendOrderEmail } from '@/lib/admin-order-emails.functions';
 import { deliveriesQuery, notesQuery, orderQuery, orderUploadsQuery, saveErrorMessage, type OrderRow } from '@/lib/admin-queries';
-import { formatPence, isPaymentStatus, isWorkflowStatus, normaliseLink, paymentLabels, paymentStatuses, statusTimestamps, workflowLabels, workflowStatuses } from '@/lib/order-workflow';
+import { formatPence, isPaymentStatus, isWorkflowStatus, paymentLabels, paymentStatuses, statusTimestamps, workflowLabels, workflowStatuses } from '@/lib/order-workflow';
 
 export const Route = createFileRoute('/_authenticated/admin/orders/$orderId')({
   loader: async ({ context, params }) => {
@@ -77,18 +77,12 @@ function OrderForm({ order }: { order: OrderRow }) {
     const form = new FormData(event.currentTarget);
     const workflow = form.get('workflow_status');
     const payment = form.get('payment_status');
-    const masv = normaliseLink(String(form.get('masv_upload_link') ?? ''));
-    const delivery = normaliseLink(String(form.get('delivery_link') ?? ''));
     if (!isWorkflowStatus(workflow) || !isPaymentStatus(payment)) return setError('Please choose a workflow stage and payment status.');
-    if (!masv.ok) return setError('The MASV upload link must be a full address starting with https://');
-    if (!delivery.ok) return setError('The final delivery link must be a full address starting with https://');
     setError('');
     const reference = String(form.get('stripe_payment_reference') ?? '').trim();
     save.mutate({
       workflow_status: workflow,
       payment_status: payment,
-      masv_upload_link: masv.value,
-      delivery_link: delivery.value,
       stripe_payment_reference: reference || null,
       editing_instructions: String(form.get('editing_instructions') ?? '').trim(),
       style_preferences: String(form.get('style_preferences') ?? '').trim(),
@@ -107,8 +101,7 @@ function OrderForm({ order }: { order: OrderRow }) {
         ) : (
           <div className="form-field"><label htmlFor="payment_status">Payment status</label><select id="payment_status" name="payment_status" defaultValue={order.payment_status}>{paymentStatuses.filter((status) => (status as string) !== TEST_ORDER_PAYMENT_STATUS).map((status) => <option key={status} value={status}>{paymentLabels[status]}</option>)}</select></div>
         )}
-        <div className="form-field form-wide"><label htmlFor="masv_upload_link">MASV upload link</label><input id="masv_upload_link" name="masv_upload_link" type="url" inputMode="url" placeholder="https://" maxLength={2000} defaultValue={order.masv_upload_link ?? ''} /></div>
-        <div className="form-field form-wide"><label htmlFor="delivery_link">Final delivery link</label><input id="delivery_link" name="delivery_link" type="url" inputMode="url" placeholder="https://" maxLength={2000} defaultValue={order.delivery_link ?? ''} /></div>
+        <DeliveryLinkField orderId={order.id} />
         <div className="form-field form-wide"><label htmlFor="editing_instructions">Editing instructions</label><textarea id="editing_instructions" name="editing_instructions" maxLength={10000} defaultValue={order.editing_instructions} /></div>
         <div className="form-field form-wide"><label htmlFor="style_preferences">Style preferences</label><textarea id="style_preferences" name="style_preferences" maxLength={10000} defaultValue={order.style_preferences} /></div>
         <div className="form-field form-wide"><label htmlFor="stripe_payment_reference">Stripe payment reference</label><input id="stripe_payment_reference" name="stripe_payment_reference" maxLength={200} placeholder="Optional" defaultValue={order.stripe_payment_reference ?? ''} /></div>
@@ -135,10 +128,6 @@ function OrderSummary({ order }: { order: OrderRow }) {
       {order.photographer && (
         <div className="admin-contact"><p className="eyebrow text-olive">Photographer</p><p>{order.photographer.name}</p><p>{order.photographer.business_name}</p><p><a href={`mailto:${order.photographer.email}`}>{order.photographer.email}</a></p>{order.photographer.phone && <p>{order.photographer.phone}</p>}</div>
       )}
-      <div className="admin-links">
-        {order.masv_upload_link?.startsWith('https://') && <a href={order.masv_upload_link} target="_blank" rel="noopener noreferrer" className="text-link">Open MASV upload <ArrowUpRight size={14} /></a>}
-        {order.delivery_link?.startsWith('https://') && <a href={order.delivery_link} target="_blank" rel="noopener noreferrer" className="text-link">Open final delivery <ArrowUpRight size={14} /></a>}
-      </div>
     </section>
   );
 }
