@@ -1,6 +1,6 @@
 {
   "manifestVersion": 1,
-  "sdkVersion": "1.1.0",
+  "sdkVersion": "1.2.0",
   "workflowId": "delivery-email",
   "description": "Sends a customer their delivery email with the download button, and keeps trying if it fails.",
   "workflowVersion": "v1",
