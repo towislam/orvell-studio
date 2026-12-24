@@ -34,8 +34,6 @@ const NewEnquiryAdmin = (o: NewEnquiryAdminProps) => (
           ['Business', o.businessName ?? '—'],
           ['Email', o.email ?? '—'],
           ['About', o.service ?? '—'],
-          ['Photographs', o.photographs || 'Not given'],
-          ['Website or Instagram', o.website || 'Not given'],
         ]} />
         <Rule />
         <Text style={small}>Sent automatically by the ORVELL Studio website contact form. Replying to this email also reaches the customer, but only replies sent in admin are kept there.</Text>
