@@ -22,6 +22,7 @@ import { Route as RefundPolicyRouteImport } from './routes/refund-policy'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ServicesRouteImport } from './routes/services'
 import { Route as TermsAndConditionsRouteImport } from './routes/terms-and-conditions'
+import { Route as WeddingPhotoEditingRouteImport } from './routes/wedding-photo-editing'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as AuthenticatedAdminRouteRouteImport } from './routes/_authenticated/admin/route'
 import { Route as DTokenRouteImport } from './routes/d.$token'
@@ -117,6 +118,11 @@ const ServicesRoute = ServicesRouteImport.update({
 const TermsAndConditionsRoute = TermsAndConditionsRouteImport.update({
   id: '/terms-and-conditions',
   path: '/terms-and-conditions',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WeddingPhotoEditingRoute = WeddingPhotoEditingRouteImport.update({
+  id: '/wedding-photo-editing',
+  path: '/wedding-photo-editing',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAccountRoute = AuthenticatedAccountRouteImport.update({
@@ -316,6 +322,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/services': typeof ServicesRoute
   '/terms-and-conditions': typeof TermsAndConditionsRoute
+  '/wedding-photo-editing': typeof WeddingPhotoEditingRoute
   '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/account': typeof AuthenticatedAccountRoute
   '/d/$token': typeof DTokenRoute
@@ -362,6 +369,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/services': typeof ServicesRoute
   '/terms-and-conditions': typeof TermsAndConditionsRoute
+  '/wedding-photo-editing': typeof WeddingPhotoEditingRoute
   '/account': typeof AuthenticatedAccountRoute
   '/d/$token': typeof DTokenRoute
   '/upload/$token': typeof UploadTokenRoute
@@ -409,6 +417,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/services': typeof ServicesRoute
   '/terms-and-conditions': typeof TermsAndConditionsRoute
+  '/wedding-photo-editing': typeof WeddingPhotoEditingRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/_authenticated/account': typeof AuthenticatedAccountRoute
   '/d/$token': typeof DTokenRoute
@@ -457,6 +466,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/services'
     | '/terms-and-conditions'
+    | '/wedding-photo-editing'
     | '/admin'
     | '/account'
     | '/d/$token'
@@ -503,6 +513,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/services'
     | '/terms-and-conditions'
+    | '/wedding-photo-editing'
     | '/account'
     | '/d/$token'
     | '/upload/$token'
@@ -549,6 +560,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/services'
     | '/terms-and-conditions'
+    | '/wedding-photo-editing'
     | '/_authenticated/admin'
     | '/_authenticated/account'
     | '/d/$token'
@@ -597,6 +609,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   ServicesRoute: typeof ServicesRoute
   TermsAndConditionsRoute: typeof TermsAndConditionsRoute
+  WeddingPhotoEditingRoute: typeof WeddingPhotoEditingRoute
   DTokenRoute: typeof DTokenRoute
   UploadTokenRoute: typeof UploadTokenRoute
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
@@ -707,6 +720,13 @@ declare module '@tanstack/react-router' {
       path: '/terms-and-conditions'
       fullPath: '/terms-and-conditions'
       preLoaderRoute: typeof TermsAndConditionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/wedding-photo-editing': {
+      id: '/wedding-photo-editing'
+      path: '/wedding-photo-editing'
+      fullPath: '/wedding-photo-editing'
+      preLoaderRoute: typeof WeddingPhotoEditingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/account': {
@@ -1002,6 +1022,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   ServicesRoute: ServicesRoute,
   TermsAndConditionsRoute: TermsAndConditionsRoute,
+  WeddingPhotoEditingRoute: WeddingPhotoEditingRoute,
   DTokenRoute: DTokenRoute,
   UploadTokenRoute: UploadTokenRoute,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,

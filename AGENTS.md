@@ -33,6 +33,8 @@ use the editor.
 - Keep shared studio navigation and footer around the root Outlet; every public page has a separate leaf route and page-specific metadata for reliable navigation and sharing.
 - Keep replaceable photography pointers and editorial copy in src/lib/studio-content.ts; store media through Lovable Assets so authorised photography can replace the illustrative collection centrally.
 - Contact enquiries use a validated public server function with server-only insert access; no visitor can read or change submissions, and the owner is emailed after the enquiry is saved.
+- Search: pageHead(title, description, path, image) sets the canonical address for every indexed page; facts for search engines live in src/lib/seo.ts and must match the page; a new public page goes into indexedPaths and public/sitemap.xml (seo.test.ts checks both). /free-trial stays noindex.
+- Admin inbox folders follow src/lib/inbox.ts; enquiries are archived, never deleted, there.
 - Keep studio visual roles in src/styles.css and interactive controls in the shared Button component so the editorial design stays consistent.
 
 - Brand-name replacements touch only copy, metadata, the wordmark and favicon; never styles, photography or enquiry logic.

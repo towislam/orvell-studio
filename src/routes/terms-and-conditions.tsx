@@ -6,7 +6,7 @@ import { termsSections, termsUpdated } from '@/lib/terms-and-conditions';
 import { legalVersions } from '@/lib/legal-versions';
 
 export const Route = createFileRoute('/terms-and-conditions')({
-  head: () => pageHead('Terms & Conditions', 'The terms that apply to ORVELL Studio wedding photography post-production packages: orders, payment, file submission, delivery, cancellations and your rights.'),
+  head: () => pageHead('Terms & Conditions', 'The terms that apply to ORVELL Studio wedding photography post-production packages: orders, payment, file submission, delivery, cancellations and your rights.', '/terms-and-conditions'),
   component: TermsAndConditions,
 });
 

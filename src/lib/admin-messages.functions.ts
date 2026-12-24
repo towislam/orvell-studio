@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { enquiryReplySchema, sendEnquiryReply } from './enquiry-reply';
+import { enquiryChangeFields, enquiryChangeSchema } from './inbox';
 
 // Website enquiries and the replies to them stay closed to every browser. These functions check the
 // caller's own admin role first, and only then use server-only access.
@@ -18,7 +19,7 @@ export const listEnquiries = createServerFn({ method: 'GET' })
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const { data, error } = await supabaseAdmin
       .from('contact_submissions')
-      .select('id, created_at, name, business_name, email, website, service, photo_count, message, replies:enquiry_replies(id, message, created_at, sent_at)')
+      .select('id, created_at, name, business_name, email, website, service, photo_count, message, read_at, archived_at, replies:enquiry_replies(id, message, created_at, sent_at)')
       .order('created_at', { ascending: false })
       .order('created_at', { ascending: true, referencedTable: 'enquiry_replies' })
       .limit(200);
@@ -61,4 +62,16 @@ export const replyToEnquiry = createServerFn({ method: 'POST' })
     }, data);
     console.info('[enquiry-reply]', JSON.stringify({ reply: data.id, enquiry: data.enquiryId, outcome }));
     return { outcome };
+  });
+
+/** Marks an enquiry read or unread, archives it or brings it back. Enquiries are never deleted here. */
+export const updateEnquiry = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => enquiryChangeSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const { error } = await supabaseAdmin.from('contact_submissions').update(enquiryChangeFields(data.change, new Date().toISOString())).eq('id', data.id);
+    if (error) throw new Error('The change could not be saved.');
+    return { ok: true };
   });
