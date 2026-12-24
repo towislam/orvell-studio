@@ -9,10 +9,10 @@ import { PUBLIC_SITE_ORIGIN } from '@/lib/site-url';
 
 type Outcome = 'sent' | 'suppressed' | 'failed';
 
-async function notify(template: string, to: string, key: string, data: Record<string, string>, essential = false): Promise<Outcome> {
+async function notify(template: string, to: string, key: string, data: Record<string, string>, essential = false, replyTo = CONTACT): Promise<Outcome> {
   let outcome: Outcome;
   try {
-    const result = await sendTemplateEmail(template, to, { templateData: data, idempotencyKey: key, replyTo: CONTACT, ...(essential ? { essential: true } : {}) });
+    const result = await sendTemplateEmail(template, to, { templateData: data, idempotencyKey: key, replyTo, ...(essential ? { essential: true } : {}) });
     outcome = result.sent ? 'sent' : 'suppressed';
   } catch {
     outcome = 'failed';
@@ -24,6 +24,20 @@ async function notify(template: string, to: string, key: string, data: Record<st
 /** Tells the owner that something automatic did not complete. One email per key. */
 export function alertOwner(key: string, title: string, detail: string, path: string, actionLabel: string): Promise<Outcome> {
   return notify('automation-alert', CONTACT, `alert-${key}`, { title, detail, actionUrl: `${PUBLIC_SITE_ORIGIN}${path}`, actionLabel });
+}
+
+/** Tells the owner that someone used the website contact form. Replying to it reaches that person. */
+export async function notifyNewEnquiry(id: string, enquiry: { name: string; business_name: string; email: string; website: string; service: string; photo_count: number | null; message: string }): Promise<void> {
+  await notify('new-enquiry-admin', CONTACT, `new-enquiry-${id}`, {
+    name: enquiry.name,
+    businessName: enquiry.business_name,
+    email: enquiry.email,
+    service: enquiry.service,
+    photographs: enquiry.photo_count === null ? '' : enquiry.photo_count.toLocaleString('en-GB'),
+    website: enquiry.website,
+    message: enquiry.message,
+    messagesUrl: `${PUBLIC_SITE_ORIGIN}/admin/messages`,
+  }, false, enquiry.email);
 }
 
 const greeting = (name: string, email: string) => (name && name !== email ? { name } : {});
