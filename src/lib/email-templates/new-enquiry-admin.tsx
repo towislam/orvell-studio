@@ -33,7 +33,7 @@ const NewEnquiryAdmin = (o: NewEnquiryAdminProps) => (
           ['Name', o.name ?? '—'],
           ['Business', o.businessName ?? '—'],
           ['Email', o.email ?? '—'],
-          ['Service', o.service ?? '—'],
+          ['About', o.service ?? '—'],
           ['Photographs', o.photographs || 'Not given'],
           ['Website or Instagram', o.website || 'Not given'],
         ]} />
@@ -51,5 +51,5 @@ export const template = {
   displayName: 'Admin new message notification',
   // Always goes to the studio inbox, whatever the caller passes.
   to: CONTACT,
-  previewData: { name: 'Emma Clarke', businessName: 'Emma Clarke Photography', email: 'emma@example.com', service: 'Wedding gallery editing', photographs: '800', website: '', message: 'Hello, could you tell me how long a gallery of 800 photographs takes?', messagesUrl: 'https://orvellstudio.com/admin/messages' },
+  previewData: { name: 'Emma Clarke', businessName: 'Emma Clarke Photography', email: 'emma@example.com', service: 'Help choosing a package', photographs: '800', website: '', message: 'Hello, could you tell me how long a gallery of 800 photographs takes?', messagesUrl: 'https://orvellstudio.com/admin/messages' },
 } satisfies TemplateEntry
