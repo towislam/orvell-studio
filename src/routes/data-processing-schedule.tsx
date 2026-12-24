@@ -6,7 +6,7 @@ import { dpsSections, dpsUpdated } from '@/lib/data-processing-schedule';
 import { legalVersions } from '@/lib/legal-versions';
 
 export const Route = createFileRoute('/data-processing-schedule')({
-  head: () => pageHead('Data Processing Schedule', 'The data processing terms that apply when ORVELL Studio handles wedding photographs on behalf of professional photographers, including roles, security, sub-processors and retention.'),
+  head: () => pageHead('Data Processing Schedule', 'The data processing terms that apply when ORVELL Studio handles wedding photographs on behalf of professional photographers, including roles, security, sub-processors and retention.', '/data-processing-schedule'),
   component: DataProcessingSchedule,
 });
 

@@ -5,7 +5,7 @@ import { pageHead } from '@/lib/studio-content';
 import { refundPolicySections, refundPolicyUpdated } from '@/lib/refund-policy';
 
 export const Route = createFileRoute('/refund-policy')({
-  head: () => pageHead('Refund & Cancellation Policy', 'How ORVELL Studio handles cancellations, refund requests and corrections for wedding photography post-production packages.'),
+  head: () => pageHead('Refund & Cancellation Policy', 'How ORVELL Studio handles cancellations, refund requests and corrections for wedding photography post-production packages.', '/refund-policy'),
   component: RefundPolicy,
 });
 

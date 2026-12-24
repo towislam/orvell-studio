@@ -6,7 +6,7 @@ import { privacySections, privacyUpdated } from '@/lib/privacy-policy';
 import { legalVersions } from '@/lib/legal-versions';
 
 export const Route = createFileRoute('/privacy-policy')({
-  head: () => pageHead('Privacy Policy', 'How ORVELL Studio collects, uses, stores and protects personal information, including photography files, payments, retention periods and your data protection rights.'),
+  head: () => pageHead('Privacy Policy', 'How ORVELL Studio collects, uses, stores and protects personal information, including photography files, payments, retention periods and your data protection rights.', '/privacy-policy'),
   component: PrivacyPolicy,
 });
 
