@@ -183,6 +183,13 @@
       "when": 1798083127520,
       "tag": "0025_create_enquiry_replies",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798083954093,
+      "tag": "0026_add_contact_submission_read_and_archive_timestamps",
+      "breakpoints": true
     }
   ]
 }

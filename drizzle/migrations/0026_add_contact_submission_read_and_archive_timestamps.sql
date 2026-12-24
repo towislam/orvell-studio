@@ -1,0 +1,1 @@
+ALTER TABLE public.contact_submissions ADD COLUMN read_at timestamptz, ADD COLUMN archived_at timestamptz;
