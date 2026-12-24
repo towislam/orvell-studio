@@ -144,19 +144,16 @@ export function averageTurnaroundDays(orders: readonly AnalyticsOrder[]): number
   return spans.length ? spans.reduce((sum, days) => sum + days, 0) / spans.length : null;
 }
 
-export type TransferState = 'upload_link_needed' | 'waiting_for_files' | 'files_received' | 'delivery_link_added' | 'delivered';
+export type TransferState = 'waiting_for_files' | 'files_received' | 'delivered';
 export const transferLabels: Record<TransferState, string> = {
-  upload_link_needed: 'Upload link needed',
   waiting_for_files: 'Waiting for files',
   files_received: 'Files received',
-  delivery_link_added: 'Delivery link added',
   delivered: 'Delivered',
 };
 
-/** Where an order stands for file transfer, from its stage and the two stored links. */
-export function transferState(order: { workflow_status: WorkflowStatus; masv_upload_link: string | null; delivery_link: string | null }): TransferState {
+/** Where an order stands for file transfer, from its stage. */
+export function transferState(order: { workflow_status: WorkflowStatus }): TransferState {
   const stage = workflowStatuses.indexOf(order.workflow_status);
   if (stage >= workflowStatuses.indexOf('delivered')) return 'delivered';
-  if (stage < workflowStatuses.indexOf('files_received')) return order.masv_upload_link ? 'waiting_for_files' : 'upload_link_needed';
-  return order.delivery_link ? 'delivery_link_added' : 'files_received';
+  return stage < workflowStatuses.indexOf('files_received') ? 'waiting_for_files' : 'files_received';
 }
