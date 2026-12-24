@@ -1,3 +1,4 @@
+import { freeTrial, isFreeTrial } from '@/lib/pricing-catalog';
 import { z } from 'zod';
 import { PUBLIC_SITE_ORIGIN } from '@/lib/site-url';
 
@@ -26,6 +27,11 @@ export function expiryFor(issuedAt: Date): Date {
 export function invitationState(invitation: InvitationRecord, now: Date): InvitationState {
   if (invitation.status !== 'active') return invitation.status;
   return now.getTime() < Date.parse(invitation.expiresAt) ? 'active' : 'expired';
+}
+
+/** A free trial takes at least as many files as it returns and no more than its limit; other orders have no limit. */
+export function fileCountAllowed(packageLabel: string, count: number): boolean {
+  return !isFreeTrial(packageLabel) || (count >= freeTrial.photographs && count <= freeTrial.uploadLimit);
 }
 
 export type StartRefusal = 'expired' | 'completed' | 'revoked' | 'upload_in_progress' | 'awaiting_confirmation';

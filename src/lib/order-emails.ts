@@ -1,4 +1,5 @@
 import { formatPence } from '@/lib/order-workflow';
+import { isFreeTrial } from '@/lib/pricing-catalog';
 import { PUBLIC_SITE_ORIGIN } from '@/lib/site-url';
 
 /**
@@ -43,6 +44,7 @@ export function confirmationEmailData(order: OrderForEmail) {
   // Checkout falls back to the email address when no name was given; that is not a greeting.
   const name = order.customer.name && order.customer.name !== order.customer.email ? order.customer.name : undefined;
   return {
+    ...(isFreeTrial(order.packageName) ? { free: true } : {}),
     ...(name ? { name } : {}),
     orderReference: order.orderReference,
     packageName: order.packageName,

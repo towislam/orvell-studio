@@ -14,6 +14,7 @@ const reasonLabels: Record<string, string> = {
   unexpected_currency: 'Paid in a currency other than pounds',
   payment_link_not_a_package: 'Paid through a payment link that is not one of the five packages',
   amount_does_not_match_package: 'The total paid does not match the package price',
+  free_trial_already_used: 'Second free trial for the same email address (nothing was paid)',
   no_customer_email: 'Stripe has no customer email for this payment',
   order_creation_failed: 'The order could not be saved',
   checkout_session_not_found: 'Stripe no longer has this checkout session',

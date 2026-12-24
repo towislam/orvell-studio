@@ -4,7 +4,8 @@ import type { Uploader } from '@masvio/uploader';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { keepUploadAttemptAlive, reportUploadFailed, reportUploadFinished, startUploadAttempt } from '@/lib/upload-invitation.functions';
-import { PORTFOLIO_PERMISSION_REQUIRED, portfolioPermissionSchema, projectInfoSchema, type PortfolioPermission } from '@/lib/upload-invitations';
+import { freeTrial } from '@/lib/pricing-catalog';
+import { fileCountAllowed, PORTFOLIO_PERMISSION_REQUIRED, portfolioPermissionSchema, projectInfoSchema, type PortfolioPermission } from '@/lib/upload-invitations';
 
 type Info = { weddingDate: string; projectName: string; editingPreferences: string; specialInstructions: string; editingStyle?: string };
 type Phase = 'form' | 'starting' | 'uploading' | 'paused' | 'stalled' | 'confirming' | 'received' | 'awaiting' | 'kept_aside';
@@ -21,6 +22,7 @@ const refusals: Record<string, string> = {
   uploads_closed: 'Uploads are not available at the moment. Please try again later.',
   style_required: 'Choose an editing style.',
   permission_required: PORTFOLIO_PERMISSION_REQUIRED,
+  trial_file_count: `Your free trial takes between ${freeTrial.photographs} and ${freeTrial.uploadLimit} photographs. Please change your selection.`,
   upload_unavailable: 'The upload could not be started. We have been told about it; please try again later or write to hello@orvellstudio.com.',
 };
 
@@ -31,7 +33,7 @@ function size(bytes: number): string {
 }
 
 /** The project information form and the upload itself. Files go straight from this browser to MASV. */
-export function UploadForm({ token, orderReference, info, styleOptions = [], portfolioPermission: recordedPermission = null, awaitingConfirmation, onRecheck }: { token: string; orderReference: string; info: Info | null; styleOptions?: string[]; portfolioPermission?: PortfolioPermission | null; awaitingConfirmation: boolean; onRecheck: () => void }) {
+export function UploadForm({ token, orderReference, info, styleOptions = [], portfolioPermission: recordedPermission = null, awaitingConfirmation, onRecheck, packageName = '' }: { packageName?: string; token: string; orderReference: string; info: Info | null; styleOptions?: string[]; portfolioPermission?: PortfolioPermission | null; awaitingConfirmation: boolean; onRecheck: () => void }) {
   const start = useServerFn(startUploadAttempt);
   const keepAlive = useServerFn(keepUploadAttemptAlive);
   const finish = useServerFn(reportUploadFinished);
@@ -97,6 +99,7 @@ export function UploadForm({ token, orderReference, info, styleOptions = [], por
     const consent = portfolioPermissionSchema.safeParse(form.get('portfolioPermission'));
     if (!portfolioPermission && !consent.success) return setError(PORTFOLIO_PERMISSION_REQUIRED);
     if (!files.length) return setError('Choose the photographs you want to upload.');
+    if (!fileCountAllowed(packageName, files.length)) return setError(refusals['trial_file_count'] ?? '');
     setError('');
     setNotice('');
     setPhase('starting');

@@ -1,6 +1,7 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { alertOwner, ensurePhotographerAccount } from '@/lib/notifications.server';
 import { sendOrderEmailsFor } from '@/lib/order-emails.server';
+import { freeTrial } from '@/lib/pricing-catalog';
 import { invitationHeld } from '@/lib/photographer-orders';
 import { issueInvitationForOrder } from '@/lib/upload-invitations.server';
 import { processCheckoutSession, safeErrorText, type ProcessDeps, type WebhookDeps } from '@/lib/stripe-webhook';
@@ -58,6 +59,11 @@ function createProcessDeps(): ProcessDeps {
       if (error) throw new Error(`order could not be created: ${error.code}`);
       return typeof data === 'string' ? { id: data } : null;
     },
+    async freeTrialUsed(email, paymentReference) {
+      const { data, error } = await supabaseAdmin.from('orders').select('stripe_payment_reference, photographer:photographers!inner(email)').like('package_name', `${freeTrial.name}%`).eq('photographer.email', email).limit(20);
+      if (error) throw new Error(`free trial lookup failed: ${error.code}`);
+      return data.some((row) => row.stripe_payment_reference !== paymentReference);
+    },
     async onOrderSession(orderId, session, ref) {
       await recordTermsAcceptanceForOrder(orderId, session, ref);
     },
@@ -98,6 +104,10 @@ function createProcessDeps(): ProcessDeps {
         p_reason: exception.reason,
       });
       if (error) throw new Error(`payment exception could not be recorded: ${error.code}`);
+      if (exception.reason === 'free_trial_already_used') {
+        await alertOwner(`payment-${exception.sessionId}`, 'A second free trial was refused', 'Someone who already had a free trial asked for another one. Nothing was paid and no upload link was sent. You can reply to them from the Stripe record if you wish.', '/admin/payment-exceptions', 'See the record');
+        return;
+      }
       await alertOwner(`payment-${exception.sessionId}`, 'A paid payment has not become an order', 'Stripe confirmed a payment that could not be turned into an order. It is listed under Payment Exceptions, where you can reprocess it.', '/admin/payment-exceptions', 'Review payment exceptions');
     },
   };

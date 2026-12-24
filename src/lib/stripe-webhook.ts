@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { packages, storageExtension } from '@/lib/pricing-catalog';
+import { freeTrial, packages, storageExtension } from '@/lib/pricing-catalog';
 import { orderTypeFromCustomFields, type OrderType } from '@/lib/terms-acceptance';
 import { orderEventTypes, processOrderEvent, storageExtensionOrderReference, type OrderEventDeps } from '@/lib/stripe-order-events';
 
@@ -147,6 +147,8 @@ export type ProcessDeps = {
   livePaymentLinkUrl: (paymentLinkId: string) => Promise<string | null>;
   /** Saves photographer, order and note together or not at all. Returns null when this payment already has an order. */
   createOrder: (order: StripeOrderInput) => Promise<{ id: string } | null>;
+  /** Whether this email address already has a free trial order other than the one from this same checkout. */
+  freeTrialUsed?: (email: string, paymentReference: string) => Promise<boolean>;
   /** Makes a refused paid payment visible to administrators; one record per session. */
   recordPaidException: (exception: PaidException) => Promise<void>;
   /** Runs once, after a new order has been saved (never for a duplicate), with the order type chosen at checkout. Its failure never affects the order or the answer to Stripe. */
@@ -188,7 +190,9 @@ export async function processCheckoutSession(ref: SessionRef, deps: ProcessDeps)
   if (!parsed.success) return { outcome: 'ignored', reason: 'checkout_session_unreadable' };
   const session = parsed.data;
   if (session.id !== ref.sessionId || session.livemode !== ref.livemode) return { outcome: 'ignored', reason: 'checkout_session_mismatch' };
-  if (session.payment_status !== 'paid') return { outcome: 'ignored', reason: 'not_paid' };
+  // A £0 checkout has nothing to pay. Only the free trial link may use it; anything else stays unpaid.
+  const free = session.payment_status === 'no_payment_required' && session.mode === 'payment' && session.amount_total === 0;
+  if (session.payment_status !== 'paid' && !free) return { outcome: 'ignored', reason: 'not_paid' };
 
   // Stripe confirms this payment was taken: from here nothing is dropped without a record.
   const amountPence = session.amount_total ?? null;
@@ -228,17 +232,20 @@ export async function processCheckoutSession(ref: SessionRef, deps: ProcessDeps)
     }
   }
 
-  let item: (typeof packages)[number] | undefined;
+  let item: { name: string; photographs: number; pricePence: number } | undefined;
+  const trialFits = amountPence === 0 && session.amount_subtotal === 0;
   if (ref.livemode) {
     // Live payments must come from one of the five payment links on the website, as Stripe itself reports them.
     const url = await deps.livePaymentLinkUrl(session.payment_link);
-    item = url ? packages.find((entry) => entry.paymentUrl === url) : undefined;
+    item = url ? (url === freeTrial.paymentUrl ? freeTrial : packages.find((entry) => entry.paymentUrl === url)) : undefined;
+    if (item === freeTrial && !trialFits) return refuse('amount_does_not_match_package', freeTrial.name);
+    if (free && item !== freeTrial) return { outcome: 'ignored', reason: 'not_paid' };
     if (!item) return refuse('payment_link_not_a_package');
     if (amountPence !== item.pricePence && !ownerDiscountFits(session, item, new Date((ref.eventCreated ?? Math.floor(Date.now() / 1000)) * 1000))) return refuse('amount_does_not_match_package', item.name);
   } else {
     // Test-mode links have different addresses, so a test payment is matched by its exact package price
     // (or, with an owner discount, by its price before the discount).
-    item = packages.find((entry) => entry.pricePence === amountPence) ?? packages.find((entry) => ownerDiscountFits(session, entry, new Date((ref.eventCreated ?? Math.floor(Date.now() / 1000)) * 1000)));
+    item = trialFits ? freeTrial : packages.find((entry) => entry.pricePence === amountPence) ?? packages.find((entry) => ownerDiscountFits(session, entry, new Date((ref.eventCreated ?? Math.floor(Date.now() / 1000)) * 1000)));
     if (!item) return refuse('amount_does_not_match_package');
   }
   const discounted = amountPence !== item.pricePence;
@@ -247,13 +254,17 @@ export async function processCheckoutSession(ref: SessionRef, deps: ProcessDeps)
   const email = session.customer_details?.email?.trim().toLowerCase() ?? '';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 255) return refuse('no_customer_email', packageName);
 
+  const paymentReference = session.payment_intent || session.id;
+  // One free trial per email address. Asked before saving, and a repeat of the same checkout is not a second trial.
+  if (item === freeTrial && (await deps.freeTrialUsed?.(email, paymentReference))) return refuse('free_trial_already_used', packageName);
+
   const name = session.customer_details?.name?.trim() || email;
   const origin = `Created automatically from a Stripe payment. Checkout session ${session.id}, event ${ref.eventId}.`;
   let order: { id: string } | null;
   try {
     order = await deps.createOrder({
       sessionId: session.id,
-      paymentReference: session.payment_intent || session.id,
+      paymentReference,
       customer: { email, name, business_name: session.customer_details?.business_name?.trim() || name, phone: session.customer_details?.phone?.trim() || null },
       packageName,
       photographCount: item.photographs,
@@ -340,7 +351,7 @@ export async function handleStripeWebhook(rawBody: string, signatureHeader: stri
   if (!claimed.success) return accept({ outcome: 'ignored', reason: 'invalid_payload' }, context);
   context.session = claimed.data.id;
   // An event that itself says unpaid needs no question to Stripe; the async success event follows if the payment clears.
-  if (claimed.data.payment_status && claimed.data.payment_status !== 'paid') return accept({ outcome: 'ignored', reason: 'not_paid' }, context);
+  if (claimed.data.payment_status && !['paid', 'no_payment_required'].includes(claimed.data.payment_status)) return accept({ outcome: 'ignored', reason: 'not_paid' }, context);
 
   try {
     const result = await processCheckoutSession({ eventId: event.data.id, eventType: event.data.type, sessionId: claimed.data.id, livemode: event.data.livemode, eventCreated: event.data.created ?? null }, deps);
