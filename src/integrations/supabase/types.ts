@@ -38,6 +38,7 @@ export type Database = {
       }
       contact_submissions: {
         Row: {
+          archived_at: string | null
           business_name: string
           created_at: string
           email: string
@@ -45,11 +46,13 @@ export type Database = {
           message: string
           name: string
           photo_count: number | null
+          read_at: string | null
           service: string
           website: string
         }
         ComputedFields: never
         Insert: {
+          archived_at?: string | null
           business_name: string
           created_at?: string
           email: string
@@ -57,10 +60,12 @@ export type Database = {
           message: string
           name: string
           photo_count?: number | null
+          read_at?: string | null
           service: string
           website?: string
         }
         Update: {
+          archived_at?: string | null
           business_name?: string
           created_at?: string
           email?: string
@@ -68,6 +73,7 @@ export type Database = {
           message?: string
           name?: string
           photo_count?: number | null
+          read_at?: string | null
           service?: string
           website?: string
         }
