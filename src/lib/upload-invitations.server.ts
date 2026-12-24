@@ -1,3 +1,4 @@
+import { freeTrial, isFreeTrial } from '@/lib/pricing-catalog';
 import { isProductionOrder } from '@/lib/test-orders';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import type { Json } from '@/integrations/supabase/types';
@@ -7,7 +8,7 @@ import { MasvError, createPortalPackage, portalFormFields, portalPackageStates, 
 import { alertOwner, notifyFilesReceived } from '@/lib/notifications.server';
 import {
   BACKGROUND_CHECK_BATCH, backgroundCheckCutoff, backgroundCheckInvitation, canStartAttempt, confirmOpenAttempts, editingStyleOptions, expiryFor, hasOrderReferenceField, portfolioPermissionAnswer, portfolioPermissionToSave, type PortfolioPermission, hashInvitationToken, invitationLink, invitationState, isInvitationToken, newInvitationToken,
-  packageDescription, packageName, portalFormResponse, uploadsReadiness,
+  fileCountAllowed, packageDescription, packageName, portalFormResponse, uploadsReadiness,
   type AttemptStatus, type BackgroundCheckOutcome, type ConfirmationResult, type InvitationState, type InvitationStatus, type OpenAttempt, type ProjectInfo, type StartRefusal,
 } from '@/lib/upload-invitations';
 
@@ -58,6 +59,7 @@ export async function issueInvitationForOrder(orderId: string, reason: 'order_cr
           orderReference: order.order_reference,
           packageName: order.package_name,
           photographs: order.photograph_count.toLocaleString('en-GB'),
+          ...(isFreeTrial(order.package_name) ? { uploadLimit: freeTrial.uploadLimit } : {}),
           uploadUrl: invitationLink(token),
           expiresOn: expiresAt.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' }),
         },
@@ -229,7 +231,7 @@ export async function viewInvitation(token: unknown): Promise<UploadView> {
   };
 }
 
-export type StartResult = { ok: true; attemptId: string; packageId: string; packageToken: string } | { ok: false; reason: StartRefusal | 'invalid' | 'uploads_closed' | 'upload_unavailable' | 'style_required' | 'permission_required' };
+export type StartResult = { ok: true; attemptId: string; packageId: string; packageToken: string } | { ok: false; reason: StartRefusal | 'invalid' | 'uploads_closed' | 'upload_unavailable' | 'style_required' | 'permission_required' | 'trial_file_count' };
 
 /**
  * Saves the project information against the order and opens one MASV package for this upload. The package
@@ -251,6 +253,7 @@ export async function startAttempt(token: unknown, info: ProjectInfo, files: { c
   }
   const allowed = canStartAttempt(recordOf(loaded), loaded.attempts, new Date());
   if (!allowed.ok) return { ok: false, reason: allowed.reason };
+  if (!fileCountAllowed(order.package_name, files.count)) return { ok: false, reason: 'trial_file_count' };
   const ready = await uploadReadiness();
   const apiKey = process.env['MASV_API_KEY'];
   if (!ready.ready || !apiKey) return { ok: false, reason: 'uploads_closed' };

@@ -10,13 +10,15 @@ export interface UploadInstructionsProps {
   photographs?: string
   uploadUrl?: string
   expiresOn?: string
+  /** The most photographs this order may upload (free trial only). */
+  uploadLimit?: number
 }
 
 const Step = ({ n, children }: { n: number; children: React.ReactNode }) => (
   <Text style={p}><span style={{ color: '#4d5239' }}>{String(n).padStart(2, '0')}</span>&nbsp;&nbsp;{children}</Text>
 )
 
-const UploadInstructions = ({ name, orderReference, packageName, photographs, uploadUrl, expiresOn }: UploadInstructionsProps) => (
+const UploadInstructions = ({ name, orderReference, packageName, photographs, uploadUrl, expiresOn, uploadLimit }: UploadInstructionsProps) => (
   <Html lang="en-GB" dir="ltr">
     <Head />
     <Preview>How to send us your original photographs{orderReference ? ` for ${orderReference}` : ''}.</Preview>
@@ -38,7 +40,7 @@ const UploadInstructions = ({ name, orderReference, packageName, photographs, up
         <Heading as="h2" style={h2}>How to upload</Heading>
         <Step n={1}>Open your personal upload page using the button above. The link belongs to this order only, so your order reference is attached automatically. No MASV account is needed.</Step>
         <Step n={2}>Complete the project information form: your wedding date, project name and editing style. Editing preferences and special instructions are optional.</Step>
-        <Step n={3}>Add your original photographs for this order. You can select individual files or a whole folder.</Step>
+        <Step n={3}>{uploadLimit ? `Add up to ${uploadLimit} original photographs from one wedding.` : 'Add your original photographs for this order.'} You can select individual files or a whole folder.</Step>
         <Step n={4}>If you would like us to match a style (optional), put a few edited photographs you love in a folder named <strong>Reference</strong> and add that folder too. We use them only as a guide to the style: they are not edited or delivered. Please include only photographs you are allowed to share.</Step>
         <Step n={5}>Start the upload and keep the page open until it confirms that your photographs have been received. Large uploads can take some time, depending on your connection.</Step>
         <Text style={p}>If your upload is interrupted, open the same link again and start it again. The link can be used for one completed upload{expiresOn ? ` and is valid until ${expiresOn}` : ''}; if you need a new one, reply to this email.</Text>

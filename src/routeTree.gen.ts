@@ -15,6 +15,7 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as DataProcessingScheduleRouteImport } from './routes/data-processing-schedule'
+import { Route as FreeTrialRouteImport } from './routes/free-trial'
 import { Route as PortfolioRouteImport } from './routes/portfolio'
 import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
 import { Route as RefundPolicyRouteImport } from './routes/refund-policy'
@@ -81,6 +82,11 @@ const ContactRoute = ContactRouteImport.update({
 const DataProcessingScheduleRoute = DataProcessingScheduleRouteImport.update({
   id: '/data-processing-schedule',
   path: '/data-processing-schedule',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FreeTrialRoute = FreeTrialRouteImport.update({
+  id: '/free-trial',
+  path: '/free-trial',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PortfolioRoute = PortfolioRouteImport.update({
@@ -303,6 +309,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/contact': typeof ContactRoute
   '/data-processing-schedule': typeof DataProcessingScheduleRoute
+  '/free-trial': typeof FreeTrialRoute
   '/portfolio': typeof PortfolioRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/refund-policy': typeof RefundPolicyRoute
@@ -348,6 +355,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/contact': typeof ContactRoute
   '/data-processing-schedule': typeof DataProcessingScheduleRoute
+  '/free-trial': typeof FreeTrialRoute
   '/portfolio': typeof PortfolioRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/refund-policy': typeof RefundPolicyRoute
@@ -394,6 +402,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/contact': typeof ContactRoute
   '/data-processing-schedule': typeof DataProcessingScheduleRoute
+  '/free-trial': typeof FreeTrialRoute
   '/portfolio': typeof PortfolioRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/refund-policy': typeof RefundPolicyRoute
@@ -441,6 +450,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/contact'
     | '/data-processing-schedule'
+    | '/free-trial'
     | '/portfolio'
     | '/privacy-policy'
     | '/refund-policy'
@@ -486,6 +496,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/contact'
     | '/data-processing-schedule'
+    | '/free-trial'
     | '/portfolio'
     | '/privacy-policy'
     | '/refund-policy'
@@ -531,6 +542,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/contact'
     | '/data-processing-schedule'
+    | '/free-trial'
     | '/portfolio'
     | '/privacy-policy'
     | '/refund-policy'
@@ -578,6 +590,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ContactRoute: typeof ContactRoute
   DataProcessingScheduleRoute: typeof DataProcessingScheduleRoute
+  FreeTrialRoute: typeof FreeTrialRoute
   PortfolioRoute: typeof PortfolioRoute
   PrivacyPolicyRoute: typeof PrivacyPolicyRoute
   RefundPolicyRoute: typeof RefundPolicyRoute
@@ -645,6 +658,13 @@ declare module '@tanstack/react-router' {
       path: '/data-processing-schedule'
       fullPath: '/data-processing-schedule'
       preLoaderRoute: typeof DataProcessingScheduleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/free-trial': {
+      id: '/free-trial'
+      path: '/free-trial'
+      fullPath: '/free-trial'
+      preLoaderRoute: typeof FreeTrialRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/portfolio': {
@@ -975,6 +995,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ContactRoute: ContactRoute,
   DataProcessingScheduleRoute: DataProcessingScheduleRoute,
+  FreeTrialRoute: FreeTrialRoute,
   PortfolioRoute: PortfolioRoute,
   PrivacyPolicyRoute: PrivacyPolicyRoute,
   RefundPolicyRoute: RefundPolicyRoute,
