@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 
 // The owner's approve or reject decision. The browser names a delivery and a decision only; the signature
 // is made on the server, after the caller's own administrator role has been confirmed.
-const input = z.object({ deliveryId: z.string().uuid(), decision: z.enum(['approve', 'reject']), reason: z.string().trim().max(500).default('') });
+const input = z.object({ deliveryId: z.string().uuid(), decision: z.enum(['approve', 'reject']), reason: z.string().trim().max(2000).default('') });
 
 export const decideOrderDelivery = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])

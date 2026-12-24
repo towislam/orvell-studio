@@ -5,8 +5,9 @@
  * - the FIRST time the customer opens their gallery from the page (and how many times), per delivery;
  * - never that the photographs were downloaded. Opening the page is not a completed download, it never changes
  *   the delivery's status, and it is never sent to the engine as a download confirmation.
- * The MASV address stays sealed (download-link.ts) and is released only to the person holding the token, by
- * the button on the page (a POST), so email link scanners that only fetch the page record nothing.
+ * The MASV address stays sealed (download-link.ts) and is used only on the server, to list the photographs and
+ * to ask for one short-lived file address at a time. Both need a POST from the page's buttons, so email link
+ * scanners that only fetch the page record nothing.
  */
 
 export const ACCESS_TOKEN = /^[A-Za-z0-9_-]{43}$/;
@@ -50,7 +51,7 @@ export type DownloadAccessDeps = {
 };
 
 export type AccessResult =
-  | { outcome: 'redirect'; url: string }
+  | { outcome: 'open'; url: string }
   | { outcome: 'not_found' }
   | { outcome: 'unavailable'; reason: 'superseded' | 'expired' | 'link_missing' };
 
@@ -64,8 +65,8 @@ export async function describeDownloadAccess(token: string, deps: DownloadAccess
   return 'ready';
 }
 
-/** The button: records the open and hands back the MASV address. */
-export async function openDownloadAccess(token: string, deps: DownloadAccessDeps, now: Date): Promise<AccessResult> {
+/** The gallery button: checks access, records the open and gives the server the MASV address (never the browser). */
+export async function openDownloadAccess(token: string, deps: DownloadAccessDeps, now: Date, record = true): Promise<AccessResult> {
   if (!ACCESS_TOKEN.test(token)) return { outcome: 'not_found' };
   const link = await deps.findLink(await deps.hashToken(token));
   if (!link) return { outcome: 'not_found' };
@@ -79,8 +80,8 @@ export async function openDownloadAccess(token: string, deps: DownloadAccessDeps
   }
   const url = link.hasLink ? await deps.openLink(link.deliveryId) : null;
   if (!url) return { outcome: 'unavailable', reason: 'link_missing' };
-  await deps.recordOpen(link.deliveryId, now.toISOString());
-  return { outcome: 'redirect', url };
+  if (record) await deps.recordOpen(link.deliveryId, now.toISOString());
+  return { outcome: 'open', url };
 }
 
 function isPastKeepPeriod(link: AccessLink, now: Date): boolean {

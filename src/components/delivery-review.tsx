@@ -93,7 +93,7 @@ export function DeliveryReview({ orderId }: { orderId: string }) {
           )}
           {mode === 'reject' && (
             <form className="admin-note-form admin-gap" onSubmit={(event) => { event.preventDefault(); decision.mutate({ deliveryId: current.id, decision: 'reject', reason: reason.trim() }); }}>
-              <div className="form-field"><label htmlFor="reject-reason">What needs correcting?</label><textarea id="reject-reason" maxLength={500} required value={reason} onChange={(event) => setReason(event.target.value)} /></div>
+              <div className="form-field"><label htmlFor="reject-reason">What needs correcting?</label><p id="reject-help" className="admin-muted">Write the photo number and the problem, one per line. Only those photos are changed. A remark without a photo number redoes the whole gallery.</p><textarea id="reject-reason" aria-describedby="reject-help" rows={6} placeholder={'GB_0001, GB_0006: eyes closed\nGB_0078: too pink\nEV_0012: too dark'} maxLength={2000} required value={reason} onChange={(event) => setReason(event.target.value)} /></div>
               <div className="admin-head-actions">
                 <Button type="submit" variant="outline" className="studio-button" disabled={decision.isPending}>{decision.isPending ? 'Rejecting…' : 'Confirm rejection'}</Button>
                 <Button type="button" variant="ghost" disabled={decision.isPending} onClick={() => setMode('idle')}>Cancel</Button>

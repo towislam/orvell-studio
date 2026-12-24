@@ -85,7 +85,7 @@ function OrderCard({ order }: { order: AccountOrder }) {
             : <span className="admin-muted">Your upload instructions are sent to you by email.</span>}
         </p>
       )}
-      {order.delivered_at && <p className="admin-muted admin-gap">Your gallery was sent through MASV to your email address. Check your inbox for the download link.</p>}
+      {order.delivered_at && <p className="admin-muted admin-gap">Your gallery is ready. Check your inbox for the email with your private download page.</p>}
     </article>
   );
 }
