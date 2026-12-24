@@ -219,6 +219,10 @@ export function UploadForm({ token, orderReference, info, styleOptions = [], por
         )}
         <div className="form-field"><label htmlFor="uploadFiles">Add photographs</label><input id="uploadFiles" type="file" multiple onChange={addFiles} /></div>
         <div className="form-field"><label htmlFor="uploadFolder">Or add a whole folder</label><input id="uploadFolder" type="file" multiple onChange={addFiles} {...{ webkitdirectory: '' }} /></div>
+        <div className="form-wide">
+          <p className="text-xs">Want us to match a style? (optional)</p>
+          <p className="section-copy mt-2">Put a few edited photographs you love in a folder named <strong>Reference</strong>, then add it with “Or add a whole folder”. We use them only as a guide to the style: they are not edited or delivered. Please include only photographs you are allowed to share.</p>
+        </div>
       </fieldset>
       <div className="form-wide">
         {files.length > 0
