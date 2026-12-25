@@ -62,7 +62,7 @@ function FreeTrial() {
         </div>
         <div className="pricing-details">
           <div><p className="eyebrow text-olive mb-5">Good to know</p><p className="section-copy">One free trial per person. Places are limited each month. Please send at least {freeTrial.photographs} photographs; sending more gives us a better choice.</p></div>
-          <div className="pricing-notes"><p className="section-copy">Our target is 2–3 working days after your photographs arrive. Your trial is covered by our <Link to="/terms-and-conditions" className="underline">Terms &amp; Conditions</Link> and <Link to="/privacy-policy" className="underline">Privacy Policy</Link>.</p></div>
+          <div className="pricing-notes"><p className="section-copy">Our target is 24–48 hours after your photographs arrive. Your trial is covered by our <Link to="/terms-and-conditions" className="underline">Terms &amp; Conditions</Link> and <Link to="/privacy-policy" className="underline">Privacy Policy</Link>.</p></div>
         </div>
       </section>
     </main>

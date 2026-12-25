@@ -23,7 +23,7 @@ export function StudioPricing() {
     </div>
     <div className="pricing-details">
       <div><p className="eyebrow text-olive mb-5">Included in every package</p><ul className="pricing-inclusions">{packageInclusions.map(inclusion => <li key={inclusion}><Check aria-hidden="true"/>{inclusion}</li>)}</ul></div>
-      <div className="pricing-notes"><p className="section-copy"><span className="text-foreground">Turnaround target: 2–3 working days</span> after all required files and editing instructions have been received, subject to project size and workload.</p><p className="section-copy">Need a different number of edited photographs? Contact our customer service team for a custom quotation.</p><Link to="/contact" className="text-link">Request a Custom Quotation <ArrowUpRight size={15}/></Link></div>
+      <div className="pricing-notes"><p className="section-copy"><span className="text-foreground">Turnaround target: 24–48 hours</span> after all required files and editing instructions have been received, subject to project size and workload.</p><p className="section-copy">Need a different number of edited photographs? Contact our customer service team for a custom quotation.</p><Link to="/contact" className="text-link">Request a Custom Quotation <ArrowUpRight size={15}/></Link></div>
     </div>
   </section>;
 }

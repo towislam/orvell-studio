@@ -48,7 +48,7 @@ const UploadInstructions = ({ name, orderReference, packageName, photographs, up
         <Rule />
         <Heading as="h2" style={h2}>What happens after you upload</Heading>
         <Text style={p}>We check that your files and instructions have arrived and are complete, and we will write to you if anything is missing. We then begin work on your gallery.</Text>
-        <Text style={p}>Our target turnaround is 2–3 working days after all required files and editing instructions have been received, subject to project size and workload. This is a target, not a guarantee.</Text>
+        <Text style={p}>Our target turnaround is 24–48 hours after all required files and editing instructions have been received, subject to project size and workload. This is a target, not a guarantee.</Text>
         <Text style={p}>Your finished gallery is delivered to you through MASV using a secure download link.</Text>
         <Rule />
         <Heading as="h2" style={h2}>Need help?</Heading>

@@ -29,7 +29,7 @@ const FilesReceived = ({ name, orderReference, projectName, portfolioPermission 
         <Rule />
         <Heading as="h2" style={h2}>What happens next</Heading>
         <Text style={p}>We check that everything we need is included and will write to you if anything is missing. Your project then joins our editing queue.</Text>
-        <Text style={p}>Our target turnaround is 2–3 working days after all required files and editing instructions have been received, subject to project size and workload. This is a target, not a guarantee.</Text>
+        <Text style={p}>Our target turnaround is 24–48 hours after all required files and editing instructions have been received, subject to project size and workload. This is a target, not a guarantee.</Text>
         <Text style={p}>Your finished gallery is delivered to you through MASV using a secure download link.</Text>
         {portfolioPermission === 'yes' && (
           <>
