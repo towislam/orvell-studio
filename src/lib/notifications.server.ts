@@ -3,9 +3,13 @@ import { portfolioPermissionGranted } from '@/lib/portfolio-permission';
 import { sendTemplateEmail } from '@/lib/email-templates/send-email';
 import { CONTACT } from '@/lib/email-templates/shared';
 import { PUBLIC_SITE_ORIGIN } from '@/lib/site-url';
+import { plainMessage } from '@/lib/telegram';
+import { sendTelegram } from '@/lib/telegram.server';
 
 // Emails that follow an automated step. None of these ever throws: the step they report has already
 // happened and must not be undone by an email problem. Logs carry references and outcomes only.
+// The owner's own notifications go to Telegram. Something that needs the owner's attention is emailed as well;
+// routine news is emailed only when Telegram did not take it, so nothing is ever lost.
 
 type Outcome = 'sent' | 'suppressed' | 'failed';
 
@@ -21,13 +25,22 @@ async function notify(template: string, to: string, key: string, data: Record<st
   return outcome;
 }
 
-/** Tells the owner that something automatic did not complete. One email per key. */
-export function alertOwner(key: string, title: string, detail: string, path: string, actionLabel: string): Promise<Outcome> {
+/** Tells the owner that something automatic did not complete, by Telegram and by email. One email per key. */
+export async function alertOwner(key: string, title: string, detail: string, path: string, actionLabel: string): Promise<Outcome> {
+  await sendTelegram(`alert-${key}`, plainMessage(`⚠️ ${title}`, detail, `${PUBLIC_SITE_ORIGIN}${path}`, actionLabel));
   return notify('automation-alert', CONTACT, `alert-${key}`, { title, detail, actionUrl: `${PUBLIC_SITE_ORIGIN}${path}`, actionLabel });
+}
+
+/** Routine news for the owner: Telegram, or an email if that did not work. */
+export async function tellOwner(key: string, title: string, detail: string, path: string, actionLabel: string): Promise<void> {
+  if (await sendTelegram(key, plainMessage(title, detail, `${PUBLIC_SITE_ORIGIN}${path}`, actionLabel))) return;
+  await notify('automation-alert', CONTACT, `alert-${key}`, { title, detail, actionUrl: `${PUBLIC_SITE_ORIGIN}${path}`, actionLabel });
 }
 
 /** Tells the owner that someone used the website contact form. Replying to it reaches that person. */
 export async function notifyNewEnquiry(id: string, enquiry: { name: string; business_name: string; email: string; website: string; service: string; photo_count: number | null; message: string }): Promise<void> {
+  // No name or message on Telegram: the enquiry itself is read and answered in admin.
+  if (await sendTelegram(`new-enquiry-${id}`, plainMessage('✉️ New website enquiry', `About: ${enquiry.service}`, `${PUBLIC_SITE_ORIGIN}/admin/messages`, 'Read and reply'))) return;
   await notify('new-enquiry-admin', CONTACT, `new-enquiry-${id}`, {
     name: enquiry.name,
     businessName: enquiry.business_name,
@@ -47,6 +60,7 @@ export async function notifyDeliveryStaged(deliveryId: string): Promise<void> {
   try {
     const { data } = await supabaseAdmin.from('order_deliveries').select('id, delivery_version, photo_count, order:orders!inner(id, order_reference, photographer:photographers!inner(business_name))').eq('id', deliveryId).maybeSingle();
     if (!data) return;
+    if (await sendTelegram(`delivery-ready-${data.id}`, plainMessage(`✅ ${data.order.order_reference} is ready for you to check`, `${data.photo_count.toLocaleString('en-GB')} edited photographs, version ${data.delivery_version}. Nothing is sent to the customer until you approve it.`, `${PUBLIC_SITE_ORIGIN}/admin/orders/${data.order.id}`, 'Check and decide'))) return;
     await notify('delivery-ready-admin', CONTACT, `delivery-ready-${data.id}`, {
       orderReference: data.order.order_reference,
       orderUrl: `${PUBLIC_SITE_ORIGIN}/admin/orders/${data.order.id}`,
@@ -56,6 +70,16 @@ export async function notifyDeliveryStaged(deliveryId: string): Promise<void> {
     });
   } catch {
     console.error('[notifications]', JSON.stringify({ template: 'delivery-ready-admin', delivery: deliveryId, outcome: 'lookup_failed' }));
+  }
+}
+
+/** The customer has been emailed their finished photographs. Telegram only: the owner never had an email for this. */
+export async function notifyDeliverySent(deliveryId: string): Promise<void> {
+  try {
+    const { data } = await supabaseAdmin.from('order_deliveries').select('photo_count, order:orders!inner(id, order_reference)').eq('id', deliveryId).maybeSingle();
+    if (data) await sendTelegram(`delivery-sent-${deliveryId}`, plainMessage(`🎉 ${data.order.order_reference}: delivered`, `${data.photo_count.toLocaleString('en-GB')} edited photographs were emailed to the customer.`, `${PUBLIC_SITE_ORIGIN}/admin/orders/${data.order.id}`, 'Open the order'));
+  } catch {
+    console.error('[notifications]', JSON.stringify({ template: 'delivery-sent-owner', delivery: deliveryId, outcome: 'lookup_failed' }));
   }
 }
 
@@ -72,6 +96,8 @@ export async function notifyFilesReceived(orderId: string, invitationId: string)
     if (!data) return;
     const customer = data.photographer;
     await notify('files-received', customer.email, `files-received-${invitationId}`, { ...greeting(customer.name, customer.email), orderReference: data.order_reference, ...(data.project_name ? { projectName: data.project_name } : {}), ...(portfolioPermissionGranted(data) ? { portfolioPermission: 'yes' } : {}) });
+    // News only, so Telegram alone: the owner never had an email for this.
+    await sendTelegram(`files-received-${invitationId}`, plainMessage(`📥 ${data.order_reference}: photographs received`, 'The customer’s upload is complete and work can start.', `${PUBLIC_SITE_ORIGIN}/admin/orders/${orderId}`, 'Open the order'));
   } catch {
     console.error('[notifications]', JSON.stringify({ template: 'files-received', order: orderId, outcome: 'lookup_failed' }));
   }

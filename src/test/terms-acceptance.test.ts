@@ -6,25 +6,25 @@ import { externalAiAuthorisation } from '@/lib/external-ai-authorisation';
 import { toEngineOrder } from '@/lib/engine-order-feed';
 
 const dropdown = (value: string) => [{ key: 'ordertype', type: 'dropdown', dropdown: { value } }];
-const meta = { terms_version: 'terms-2026-12-23-r4', privacy_version: 'privacy-2026-12-23-r5' };
+const meta = { terms_version: 'terms-2026-12-23-r4', privacy_version: 'privacy-2026-12-25-r6' };
 const base = { consentTermsOfService: 'accepted', customFields: dropdown('direct'), linkMetadata: meta, eventCreatedSeconds: 1_800_000_000 };
 
 describe('legal document versions', () => {
   it('pins every current text: changing the words needs a new version label', () => {
     const sha = (text: string) => createHash('sha256').update(text).digest('hex');
     expect({ label: legalVersions.terms.label, sha: sha(legalText('terms')) }).toEqual({ label: 'terms-2026-12-23-r4', sha: '4d8c60d3f414cc41d73eaf4d656dcd29413f6d44f9df1904f45058d78315ff8d' });
-    expect({ label: legalVersions.privacy.label, sha: sha(legalText('privacy')) }).toEqual({ label: 'privacy-2026-12-23-r5', sha: 'e98275eac69155f1db7a65cf53e11f602d7f1b2c27ccd6141f6a0aa9cc2ddf03' });
+    expect({ label: legalVersions.privacy.label, sha: sha(legalText('privacy')) }).toEqual({ label: 'privacy-2026-12-25-r6', sha: '05b6e0f2bbaf5209497b3dd1b15b3ff2ad9ff3b23d7e30be9e5d845218126869' });
     expect({ label: legalVersions.dps.label, sha: sha(legalText('dps')) }).toEqual({ label: 'dps-2026-12-22-r3', sha: 'f080fb712fcbf6d1acc3e13afae4d8d01474d7104595aaacc51a399fddccd2b1' });
     // Every document has its own label, and none reuses a label that named an earlier text.
     const labels = [legalVersions.terms.label, legalVersions.privacy.label, legalVersions.dps.label];
     expect(new Set(labels).size).toBe(3);
-    for (const old of ['terms-2026-12-13', 'privacy-2026-12-13', 'terms-2026-12-22', 'privacy-2026-12-22', 'terms-2026-12-22-r2', 'terms-2026-12-22-r3', 'privacy-2026-12-22-r2', 'dps-2026-12-22', 'privacy-2026-12-22-r3', 'privacy-2026-12-22-r4', 'dps-2026-12-22-r2']) expect(labels).not.toContain(old);
+    for (const old of ['terms-2026-12-13', 'privacy-2026-12-13', 'terms-2026-12-22', 'privacy-2026-12-22', 'terms-2026-12-22-r2', 'terms-2026-12-22-r3', 'privacy-2026-12-22-r2', 'dps-2026-12-22', 'privacy-2026-12-22-r3', 'privacy-2026-12-22-r4', 'privacy-2026-12-23-r5', 'dps-2026-12-22-r2']) expect(labels).not.toContain(old);
   });
 });
 
 describe('terms acceptance at checkout', () => {
   it('records a direct order with the current versions at Stripe’s event time', () => {
-    expect(decideAcceptance(base)).toEqual({ outcome: 'recorded', orderType: 'direct', termsVersion: 'terms-2026-12-23-r4', privacyVersion: 'privacy-2026-12-23-r5', dpsVersion: null, acceptedAt: new Date(1_800_000_000_000).toISOString() });
+    expect(decideAcceptance(base)).toEqual({ outcome: 'recorded', orderType: 'direct', termsVersion: 'terms-2026-12-23-r4', privacyVersion: 'privacy-2026-12-25-r6', dpsVersion: null, acceptedAt: new Date(1_800_000_000_000).toISOString() });
   });
 
   it('rejects, without blocking the order, when anything is missing or doubtful', () => {

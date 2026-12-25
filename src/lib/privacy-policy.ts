@@ -3,7 +3,7 @@
 // as Tow Islam, trading as ORVELL Studio, with the business address he confirmed on 22 December 2026.
 import type { PolicySection } from './policy-blocks';
 
-export const privacyUpdated = "23 December 2026";
+export const privacyUpdated = "25 December 2026";
 export const privacySections: readonly PolicySection[] = [
   { title: "Introduction", blocks: [
     "ORVELL Studio respects your privacy and is committed to protecting your personal information.",
@@ -122,7 +122,7 @@ export const privacySections: readonly PolicySection[] = [
     "ORVELL Studio does not sell customers' personal information.",
     "We may share relevant information with trusted service providers where necessary to operate our business and provide our services.",
     "The service providers we use are:",
-    ["Stripe – payment processing.", "MASV – receiving RAW photographs and delivering completed galleries.", "Anthropic – AI-assisted post-production support (Claude), where authorised.", "Lovable Cloud and its underlying infrastructure providers – website hosting, application operation and relevant data storage or processing.", "GoDaddy – business email and customer communications.", "Google Fonts – supplying the typefaces displayed on our website."],
+    ["Stripe – payment processing.", "MASV – receiving RAW photographs and delivering completed galleries.", "Anthropic – AI-assisted post-production support (Claude), where authorised.", "Lovable Cloud and its underlying infrastructure providers – website hosting, application operation and relevant data storage or processing.", "GoDaddy – business email and customer communications.", "Telegram – private notifications to the owner of ORVELL Studio about new orders, which include the customer's name, business name, email address, telephone number and order details. Where a customer has given us marketing permission, draft posts using their photographs may also be sent to the owner this way for approval.", "Google Fonts – supplying the typefaces displayed on our website."],
     "We may also share information with professional advisers or authorities where necessary to meet legal obligations or protect our rights.",
     "These providers may process information according to their own terms, privacy policies and contractual arrangements. Depending on the service they provide, they may process information on our behalf or for their own purposes.",
     "We only intend to share information that is reasonably necessary for the relevant purpose.",

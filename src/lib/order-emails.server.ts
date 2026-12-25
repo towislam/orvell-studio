@@ -1,6 +1,8 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { sendTemplateEmail } from '@/lib/email-templates/send-email';
 import { CONTACT } from '@/lib/email-templates/shared';
+import { newOrderMessage } from '@/lib/telegram';
+import { sendTelegram } from '@/lib/telegram.server';
 import { adminEmailData, confirmationEmailData, orderEmailKey, sendOrderEmails, type OrderEmailDeps, type OrderEmailKind, type OrderEmailResult } from '@/lib/order-emails';
 
 const sentColumn = { confirmation: 'confirmation_email_sent_at', admin: 'admin_email_sent_at' } as const;
@@ -35,6 +37,8 @@ function createOrderEmailDeps(): OrderEmailDeps {
       return data?.new_order_emails_enabled ?? true;
     },
     async send(kind, order) {
+      // The owner's copy goes to Telegram, and by email only when Telegram did not take it.
+      if (kind === 'admin' && (await sendTelegram(orderEmailKey(kind, order.id), newOrderMessage(adminEmailData(order))))) return 'sent';
       const result =
         kind === 'confirmation'
           ? // A receipt the customer needs for their records: sent without the unsubscribe footer.

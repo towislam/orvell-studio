@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
-import { alertOwner, ensurePhotographerAccount } from '@/lib/notifications.server';
+import { alertOwner, ensurePhotographerAccount, tellOwner } from '@/lib/notifications.server';
 import { sendOrderEmailsFor } from '@/lib/order-emails.server';
 import { freeTrial } from '@/lib/pricing-catalog';
 import { invitationHeld } from '@/lib/photographer-orders';
@@ -105,7 +105,7 @@ function createProcessDeps(): ProcessDeps {
       });
       if (error) throw new Error(`payment exception could not be recorded: ${error.code}`);
       if (exception.reason === 'free_trial_already_used') {
-        await alertOwner(`payment-${exception.sessionId}`, 'A second free trial was refused', 'Someone who already had a free trial asked for another one. Nothing was paid and no upload link was sent. You can reply to them from the Stripe record if you wish.', '/admin/payment-exceptions', 'See the record');
+        await tellOwner(`payment-${exception.sessionId}`, 'A second free trial was refused', 'Someone who already had a free trial asked for another one. Nothing was paid and no upload link was sent. You can reply to them from the Stripe record if you wish.', '/admin/payment-exceptions', 'See the record');
         return;
       }
       await alertOwner(`payment-${exception.sessionId}`, 'A paid payment has not become an order', 'Stripe confirmed a payment that could not be turned into an order. It is listed under Payment Exceptions, where you can reprocess it.', '/admin/payment-exceptions', 'Review payment exceptions');
@@ -159,6 +159,7 @@ function createOrderEventDeps(): OrderEventDeps {
       }
       if (data === 'recorded' || data === 'duplicate' || data === 'order_not_found') {
         if (data === 'recorded' && record.kind === 'dispute') await alertOwner(`dispute-${record.ref}`, 'A payment has been disputed', 'Stripe reports a dispute on an order. The order is protected from storage clean-up until the dispute is resolved.', '/admin/orders', 'Open orders');
+        if (data === 'recorded' && record.kind === 'refund' && record.status === 'succeeded') await alertOwner(`refund-${record.ref}`, 'A payment was refunded', record.fullRefund ? 'Stripe completed a full refund on an order. The order now shows as refunded.' : 'Stripe completed a part refund on an order.', '/admin/orders', 'Open orders');
         return data;
       }
       throw new Error('order event: unexpected answer');

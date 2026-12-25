@@ -30,7 +30,7 @@ describe('Privacy Policy', () => {
   });
 
   it('names the service providers actually used and keeps the Stripe and MASV links', () => {
-    for (const provider of ['Stripe – ', 'MASV – ', 'Lovable Cloud and its underlying infrastructure providers – ', 'GoDaddy – ']) expect(text).toContain(provider);
+    for (const provider of ['Stripe – ', 'MASV – ', 'Lovable Cloud and its underlying infrastructure providers – ', 'GoDaddy – ', 'Telegram – ']) expect(text).toContain(provider);
     expect(text).toContain('https://stripe.com/privacy');
     expect(text).toContain('https://massive.io/privacy-policy/');
     expect(text).toContain('https://ico.org.uk/');

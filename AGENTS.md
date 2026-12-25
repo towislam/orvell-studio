@@ -61,6 +61,7 @@ use the editor.
 
 - Photographer accounts are created only by ensurePhotographerAccount after a paid order; /account reads own rows through RLS.
 - Delivery decisions go only through decideOrderDelivery (admin checked, signed server-side; rules in src/lib/delivery-decision.ts); order status follows delivery status by database trigger.
+- The owner's own notifications go to one private Telegram chat (words in telegram.ts, sending in telegram.server.ts, plain text only, never throws). Alerts are emailed too; routine news is emailed only when Telegram did not take it. Only the new-order message carries customer details.
 - Automated-step emails go through notifications.server.ts and never throw; Connections come from recorded facts in connection-status.ts, never from configuration alone.
 
 - Upload invitations: rules in src/lib/upload-invitations.ts (pure, tested), database/email access in upload-invitations.server.ts, every MASV call in masv.server.ts only. The personal link is stored as a hash; an order is marked received only through record_upload_confirmation after MASV's own package list reports "finalized", never on the browser's word.
