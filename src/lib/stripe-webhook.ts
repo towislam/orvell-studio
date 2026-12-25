@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { freeTrial, packages, storageExtension } from '@/lib/pricing-catalog';
+import { trialDiscountPence, trialOffer } from '@/lib/trial-offer';
 import { orderTypeFromCustomFields, type OrderType } from '@/lib/terms-acceptance';
 import { orderEventTypes, processOrderEvent, storageExtensionOrderReference, type OrderEventDeps } from '@/lib/stripe-order-events';
 
@@ -118,6 +119,17 @@ export function ownerDiscountFits(session: z.infer<typeof retrievedSessionSchema
   return Boolean(entry) && entry!.packageName === item.name && at.getTime() <= Date.parse(entry!.acceptUntil)
     && subtotal === item.pricePence && discount === entry!.discountPence
     && typeof total === 'number' && total > 0 && total === subtotal - discount;
+}
+
+/**
+ * The free trial thank-you code: exactly one discount, from the trial coupon, on any package, for exactly its percentage.
+ * Stripe itself limits the code to a customer's first payment.
+ */
+export function trialDiscountFits(session: z.infer<typeof retrievedSessionSchema>, item: { pricePence: number }): boolean {
+  const total = session.amount_total, subtotal = session.amount_subtotal, discount = session.total_details?.amount_discount;
+  const coupons = ownerCouponIds(session);
+  return item.pricePence > 0 && coupons.length === 1 && coupons[0] === trialOffer.couponId
+    && subtotal === item.pricePence && discount === trialDiscountPence(item.pricePence) && total === subtotal - discount;
 }
 
 function formatPenceGbp(pence: number): string {
@@ -241,11 +253,11 @@ export async function processCheckoutSession(ref: SessionRef, deps: ProcessDeps)
     if (item === freeTrial && !trialFits) return refuse('amount_does_not_match_package', freeTrial.name);
     if (free && item !== freeTrial) return { outcome: 'ignored', reason: 'not_paid' };
     if (!item) return refuse('payment_link_not_a_package');
-    if (amountPence !== item.pricePence && !ownerDiscountFits(session, item, new Date((ref.eventCreated ?? Math.floor(Date.now() / 1000)) * 1000))) return refuse('amount_does_not_match_package', item.name);
+    if (amountPence !== item.pricePence && !trialDiscountFits(session, item) && !ownerDiscountFits(session, item, new Date((ref.eventCreated ?? Math.floor(Date.now() / 1000)) * 1000))) return refuse('amount_does_not_match_package', item.name);
   } else {
     // Test-mode links have different addresses, so a test payment is matched by its exact package price
     // (or, with an owner discount, by its price before the discount).
-    item = trialFits ? freeTrial : packages.find((entry) => entry.pricePence === amountPence) ?? packages.find((entry) => ownerDiscountFits(session, entry, new Date((ref.eventCreated ?? Math.floor(Date.now() / 1000)) * 1000)));
+    item = trialFits ? freeTrial : packages.find((entry) => entry.pricePence === amountPence) ?? packages.find((entry) => trialDiscountFits(session, entry) || ownerDiscountFits(session, entry, new Date((ref.eventCreated ?? Math.floor(Date.now() / 1000)) * 1000)));
     if (!item) return refuse('amount_does_not_match_package');
   }
   const discounted = amountPence !== item.pricePence;
@@ -269,9 +281,9 @@ export async function processCheckoutSession(ref: SessionRef, deps: ProcessDeps)
       customer: { email, name, business_name: session.customer_details?.business_name?.trim() || name, phone: session.customer_details?.phone?.trim() || null },
       packageName,
       photographCount: item.photographs,
-      // The amount actually paid. An owner discount is recorded in the internal note (never shown to the customer).
+      // The amount actually paid. A discount is recorded in the internal note (never shown to the customer).
       amountPence: discounted ? (amountPence ?? 0) : item.pricePence,
-      note: `${ref.livemode ? '' : 'STRIPE TEST MODE: not a real payment, delete after testing. '}${origin}${discounted ? ` Owner discount ${formatPenceGbp(session.total_details?.amount_discount ?? 0)} on the ${formatPenceGbp(item.pricePence)} package price (coupon ${ownerCouponIds(session).join(', ')}); paid ${formatPenceGbp(amountPence ?? 0)}.` : ''}`,
+      note: `${ref.livemode ? '' : 'STRIPE TEST MODE: not a real payment, delete after testing. '}${origin}${discounted ? ` ${trialDiscountFits(session, item) ? 'Free trial' : 'Owner'} discount ${formatPenceGbp(session.total_details?.amount_discount ?? 0)} on the ${formatPenceGbp(item.pricePence)} package price (coupon ${ownerCouponIds(session).join(', ')}); paid ${formatPenceGbp(amountPence ?? 0)}.` : ''}`,
     });
   } catch (error) {
     // The payment is real, so leave a visible record even though the caller will also ask Stripe to retry.

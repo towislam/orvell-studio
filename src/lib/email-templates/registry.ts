@@ -9,6 +9,7 @@ import { template as accountReady } from './account-ready'
 import { template as automationAlert } from './automation-alert'
 import { template as newEnquiryAdmin } from './new-enquiry-admin'
 import { template as enquiryReply } from './enquiry-reply'
+import { template as trialOffer } from './trial-offer'
 
 export interface TemplateEntry {
   component: ComponentType<any>
@@ -38,4 +39,5 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   'automation-alert': automationAlert,
   'new-enquiry-admin': newEnquiryAdmin,
   'enquiry-reply': enquiryReply,
+  'trial-offer': trialOffer,
 }
