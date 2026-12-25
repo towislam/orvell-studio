@@ -4,7 +4,7 @@
 import type { PolicySection, PolicyTable } from './policy-blocks';
 import { packages } from './pricing-catalog';
 
-export const termsUpdated = "23 December 2026";
+export const termsUpdated = "25 December 2026";
 
 const packageTable: PolicyTable = {
   head: ['Package', 'Edited photographs', 'Price'],
@@ -85,7 +85,7 @@ export const termsSections: readonly PolicySection[] = [
     "Our Privacy Policy explains how personal information is handled in connection with AI-assisted processing.",
   ] },
   { title: "Turnaround Time", blocks: [
-    "Our target turnaround time is generally **2–3 working days** after all of the following have been received:",
+    "Our target turnaround time is generally **24–48 hours** after all of the following have been received:",
     ["Full payment.", "Complete and accessible original files.", "All required project information.", "Clear editing instructions."],
     "The stated turnaround is a target and not an unconditional guarantee.",
     "Larger galleries, technical issues, incomplete submissions, additional instructions or exceptional workloads may affect delivery times.",
