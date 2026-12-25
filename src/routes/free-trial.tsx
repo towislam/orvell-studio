@@ -3,6 +3,7 @@ import { ArrowUpRight, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PageHeading } from '@/components/studio-layout';
 import { freeTrial } from '@/lib/pricing-catalog';
+import { trialOffer } from '@/lib/trial-offer';
 import { pageHead } from '@/lib/studio-content';
 
 // Opened from our adverts and social pages only: nothing on the website links here and search engines are asked to skip it.
@@ -26,6 +27,7 @@ const included = [
   'An editing style matched to your photographs',
   'Every edit checked before it reaches you',
   'Full-size files to download and keep',
+  `${trialOffer.percent}% off your first order, emailed after your trial`,
 ];
 
 function StartTrial() {

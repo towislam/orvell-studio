@@ -70,3 +70,5 @@ use the editor.
 - The engine API (src/routes/api/public/engine/v1, via respondToEngine) follows src/test/fixtures/website_contract.json, reproduced byte for byte by engine-contract.test.ts; rules in engine-api.ts, signing in engine-auth.ts and delivery-approval.ts.
 
 - The engine's download link is secret: sealed by download-link.ts, opened only in delivery-email.server.ts, erased after use; never in answers, logs or admin. The website alone retries that email (one startRun per delivery).
+
+- The free trial thank-you discount lives in src/lib/trial-offer.ts: booked once, a day after the trial's delivery email, never marked essential (so it can be unsubscribed from). The webhook accepts only that coupon for exactly its percentage; the coupon itself is made by the owner in Stripe.
