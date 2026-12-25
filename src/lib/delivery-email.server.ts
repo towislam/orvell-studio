@@ -5,7 +5,7 @@ import { downloadAccessToken, hashAccessToken, isMasvDownloadUrl, openDownloadUr
 import { PUBLIC_SITE_ORIGIN } from '@/lib/site-url';
 import { untypedFrom } from '@/lib/untyped-rpc.server';
 import { downloadLinkExpiry } from '@/lib/download-expiry.server';
-import { alertOwner, eraseDownloadLink } from '@/lib/notifications.server';
+import { alertOwner, eraseDownloadLink, notifyDeliverySent } from '@/lib/notifications.server';
 import { scheduleTrialOffer } from '@/lib/trial-offer.server';
 import { DeliveryEmailFailure, attemptDeliveryEmail, deliveryEmailAlertText, giveUpDeliveryEmail, type DeliveryEmailDeps, type DeliveryEmailOutcome } from '@/lib/delivery-email';
 
@@ -83,7 +83,10 @@ export async function sendDeliveryEmailAttempt(deliveryId: string): Promise<Deli
   try {
     const outcome = await attemptDeliveryEmail(deliveryId, createDeps());
     console.info('[delivery-email]', JSON.stringify({ delivery: deliveryId, outcome }));
-    if (outcome === 'sent') await scheduleTrialOffer(deliveryId);
+    if (outcome === 'sent') {
+      await scheduleTrialOffer(deliveryId);
+      await notifyDeliverySent(deliveryId);
+    }
     return outcome;
   } catch (error) {
     console.error('[delivery-email]', JSON.stringify({ delivery: deliveryId, outcome: 'failed', reason: error instanceof DeliveryEmailFailure ? error.code : 'send_failed' }));
