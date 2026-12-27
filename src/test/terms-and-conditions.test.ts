@@ -12,11 +12,11 @@ describe('Terms & Conditions', () => {
   it('lists the five approved packages with their quantities and prices', () => {
     const table = termsSections[3]?.blocks.find((block) => typeof block !== 'string' && 'rows' in block);
     expect(table).toMatchObject({ rows: [
-      ['Essential', '300', '£120'],
-      ['Classic', '500', '£200'],
-      ['Signature', '800', '£320'],
-      ['Premium', '1,000', '£400'],
-      ['Ultimate', '1,500', '£600'],
+      ['Essential', '300', '£90'],
+      ['Classic', '500', '£150'],
+      ['Signature', '800', '£240'],
+      ['Premium', '1,000', '£300'],
+      ['Ultimate', '1,500', '£450'],
     ] });
   });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { handleStripeWebhook, processCheckoutSession, signStripePayload, type PaidException, type StripeOrderInput, type WebhookDeps } from '@/lib/stripe-webhook';
+import { packages, previousPackages } from '@/lib/pricing-catalog';
 
 const LIVE = 'whsec_unit_test_live';
 const TEST = 'whsec_unit_test_test';
@@ -134,7 +135,7 @@ describe('Stripe checkout webhook: orders', () => {
     expect(photographers).toEqual(['real@example.com']);
   });
 
-  it.each([[12000, 'ESSENTIAL', 300], [20000, 'CLASSIC', 500], [32000, 'SIGNATURE', 800], [40000, 'PREMIUM', 1000], [60000, 'ULTIMATE', 1500]] as const)(
+  it.each([[9000, 'ESSENTIAL', 300], [15000, 'CLASSIC', 500], [24000, 'SIGNATURE', 800], [30000, 'PREMIUM', 1000], [45000, 'ULTIMATE', 1500]] as const)(
     'labels a test-mode payment of %i pence as %s (TEST)',
     async (amount, name, photographs) => {
       const { deps, orders, notes } = setup(null);
@@ -143,6 +144,20 @@ describe('Stripe checkout webhook: orders', () => {
       expect(notes[0]).toContain('STRIPE TEST MODE');
     },
   );
+
+  it('makes an order from the current link at £0.30 and from the previous link at £0.40, never the two mixed', async () => {
+    for (const [now, before] of packages.map((item, i) => [item, previousPackages[i]!] as const)) {
+      expect(before).toMatchObject({ name: now.name, photographs: now.photographs });
+      for (const [item, other] of [[now, before], [before, now]] as const) {
+        const right = setup(item.paymentUrl), wrong = setup(item.paymentUrl);
+        await deliver(right.deps, event({}, { amount_total: item.pricePence }));
+        expect(right.orders[0]).toMatchObject({ packageName: item.name, photographCount: item.photographs, amountPence: item.pricePence });
+        await deliver(wrong.deps, event({}, { amount_total: other.pricePence }));
+        expect(wrong.orders).toHaveLength(0);
+        expect(wrong.exceptions[0]).toMatchObject({ reason: 'amount_does_not_match_package' });
+      }
+    }
+  });
 });
 
 describe('Stripe checkout webhook: refusals that create nothing', () => {
