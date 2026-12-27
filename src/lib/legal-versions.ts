@@ -22,9 +22,10 @@ import { termsSections, termsUpdated } from '@/lib/terms-and-conditions';
  * privacy-2026-12-23-r5 replaces privacy-2026-12-22-r4: it states the lawful basis for outside AI on direct orders.
  * privacy-2026-12-25-r6 replaces privacy-2026-12-23-r5: it adds Telegram, which carries the owner's own notifications.
  * terms-2026-12-25-r5 replaces terms-2026-12-23-r4: the target turnaround is 24–48 hours.
+ * terms-2026-12-27-r6 replaces terms-2026-12-25-r5: the package prices are £0.30 per photograph.
  */
 export const legalVersions = {
-  terms: { label: 'terms-2026-12-25-r5', effective: termsUpdated },
+  terms: { label: 'terms-2026-12-27-r6', effective: termsUpdated },
   privacy: { label: 'privacy-2026-12-25-r6', effective: privacyUpdated },
   dps: { label: 'dps-2026-12-22-r3', effective: dpsUpdated },
 };

@@ -4,7 +4,7 @@
 import type { PolicySection, PolicyTable } from './policy-blocks';
 import { packages } from './pricing-catalog';
 
-export const termsUpdated = "25 December 2026";
+export const termsUpdated = "27 December 2026";
 
 const packageTable: PolicyTable = {
   head: ['Package', 'Edited photographs', 'Price'],

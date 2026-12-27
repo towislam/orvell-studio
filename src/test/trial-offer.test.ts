@@ -47,19 +47,19 @@ describe('paying with the free trial discount', () => {
     const classic = packages[1]!;
     for (const changes of [
       { discounts: [{ coupon: 'SPRING15' }] }, { discounts: [] }, { discounts: [{ coupon: trialOffer.couponId }, { coupon: trialOffer.couponId }] },
-      { amount_total: 16000, total_details: { amount_discount: 4000 } }, { amount_total: 16000 }, { amount_subtotal: 30000 },
+      { amount_total: 12000, total_details: { amount_discount: 3000 } }, { amount_total: 12000 }, { amount_subtotal: 30000 },
     ]) expect(await pay(classic, changes)).toEqual({ orders: [], refused: ['amount_does_not_match_package'] });
-    expect((await pay(freeTrial, { amount_subtotal: 12000, amount_total: 10200, total_details: { amount_discount: 1800 } })).orders).toEqual([]);
+    expect((await pay(freeTrial, { amount_subtotal: 9000, amount_total: 7650, total_details: { amount_discount: 1350 } })).orders).toEqual([]);
   });
 });
 
 describe('the offer email', () => {
   it('shows the right prices and opens each checkout with the code', async () => {
-    expect(trialOfferPackages().map((x) => x.offerPence)).toEqual([10200, 17000, 27200, 34000, 51000]);
+    expect(trialOfferPackages().map((x) => x.offerPence)).toEqual([7650, 12750, 20400, 25500, 38250]);
     const html = await render(React.createElement(TEMPLATES['trial-offer']!.component, { name: 'Emma' }));
     for (const item of packages) expect(html).toContain(`${item.paymentUrl}?prefilled_promo_code=FIRST15`);
     expect(html).toContain('https://orvellstudio.com/services');
-    for (const price of ['£102', '£170', '£272', '£340', '£510']) expect(html).toContain(price);
+    for (const price of ['£76.50', '£127.50', '£204', '£255', '£382.50']) expect(html).toContain(price);
   });
 });
 

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { freeTrial, packages, storageExtension } from '@/lib/pricing-catalog';
+import { freeTrial, packages, previousPackages, storageExtension } from '@/lib/pricing-catalog';
 import { trialDiscountPence, trialOffer } from '@/lib/trial-offer';
 import { orderTypeFromCustomFields, type OrderType } from '@/lib/terms-acceptance';
 import { orderEventTypes, processOrderEvent, storageExtensionOrderReference, type OrderEventDeps } from '@/lib/stripe-order-events';
@@ -247,9 +247,9 @@ export async function processCheckoutSession(ref: SessionRef, deps: ProcessDeps)
   let item: { name: string; photographs: number; pricePence: number } | undefined;
   const trialFits = amountPence === 0 && session.amount_subtotal === 0;
   if (ref.livemode) {
-    // Live payments must come from one of the five payment links on the website, as Stripe itself reports them.
+    // Live payments must come from one of the five payment links on the website (or the five before the last price change), as Stripe itself reports them.
     const url = await deps.livePaymentLinkUrl(session.payment_link);
-    item = url ? (url === freeTrial.paymentUrl ? freeTrial : packages.find((entry) => entry.paymentUrl === url)) : undefined;
+    item = url ? (url === freeTrial.paymentUrl ? freeTrial : [...packages, ...previousPackages].find((entry) => entry.paymentUrl === url)) : undefined;
     if (item === freeTrial && !trialFits) return refuse('amount_does_not_match_package', freeTrial.name);
     if (free && item !== freeTrial) return { outcome: 'ignored', reason: 'not_paid' };
     if (!item) return refuse('payment_link_not_a_package');
