@@ -1,10 +1,10 @@
 export const pricePerPhotographPence = 30;
 export const packages = [
-  { name: 'ESSENTIAL', photographs: 300, paymentUrl: 'https://buy.stripe.com/PENDINGESSENTIAL' },
-  { name: 'CLASSIC', photographs: 500, paymentUrl: 'https://buy.stripe.com/PENDINGCLASSIC' },
-  { name: 'SIGNATURE', photographs: 800, paymentUrl: 'https://buy.stripe.com/PENDINGSIGNATURE' },
-  { name: 'PREMIUM', photographs: 1000, paymentUrl: 'https://buy.stripe.com/PENDINGPREMIUM' },
-  { name: 'ULTIMATE', photographs: 1500, paymentUrl: 'https://buy.stripe.com/PENDINGULTIMATE' },
+  { name: 'ESSENTIAL', photographs: 300, paymentUrl: 'https://buy.stripe.com/fZu9ASbm07jDeLycGt1Fe06' },
+  { name: 'CLASSIC', photographs: 500, paymentUrl: 'https://buy.stripe.com/8x2cN4cq4cDX0UI7m91Fe07' },
+  { name: 'SIGNATURE', photographs: 800, paymentUrl: 'https://buy.stripe.com/9B6eVcahWgUd7j69uh1Fe08' },
+  { name: 'PREMIUM', photographs: 1000, paymentUrl: 'https://buy.stripe.com/8x228q3TycDX7j68qd1Fe09' },
+  { name: 'ULTIMATE', photographs: 1500, paymentUrl: 'https://buy.stripe.com/8x28wO3Ty33n8nafSF1Fe0a' },
 ].map(item => ({ ...item, pricePence: item.photographs * pricePerPhotographPence, recommended: item.name === 'SIGNATURE' }));
 
 /**

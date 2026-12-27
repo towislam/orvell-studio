@@ -3,11 +3,11 @@ import { findPackage, packages, packageEnquiryMessage, pricePerPhotographPence }
 
 describe('Approved package prices', () => {
   it.each([
-    ['ESSENTIAL', 'https://buy.stripe.com/PENDINGESSENTIAL'],
-    ['CLASSIC', 'https://buy.stripe.com/PENDINGCLASSIC'],
-    ['SIGNATURE', 'https://buy.stripe.com/PENDINGSIGNATURE'],
-    ['PREMIUM', 'https://buy.stripe.com/PENDINGPREMIUM'],
-    ['ULTIMATE', 'https://buy.stripe.com/PENDINGULTIMATE'],
+    ['ESSENTIAL', 'https://buy.stripe.com/fZu9ASbm07jDeLycGt1Fe06'],
+    ['CLASSIC', 'https://buy.stripe.com/8x2cN4cq4cDX0UI7m91Fe07'],
+    ['SIGNATURE', 'https://buy.stripe.com/9B6eVcahWgUd7j69uh1Fe08'],
+    ['PREMIUM', 'https://buy.stripe.com/8x228q3TycDX7j68qd1Fe09'],
+    ['ULTIMATE', 'https://buy.stripe.com/8x28wO3Ty33n8nafSF1Fe0a'],
   ])('%s opens the exact approved Stripe Payment Link', (name, paymentUrl) => {
     expect(findPackage(name)?.paymentUrl).toBe(paymentUrl);
   });
